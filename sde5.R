@@ -9,6 +9,10 @@ setwd("~/Desktop/CME")
 hosttax <- read.table("cme_v2/hosts.txt", sep = "\t", header = T)
 
 create_dat <- function(cme) {
+    if (!(cme %in% unique(assoc$cme_id))) {
+        print("no")
+        return()
+    }
     filt <- assoc |> filter(cme_id == cme)
     bins <- unique(filt$host_bin)
     # otherbins <- setdiff(unique(hosttax$bin[hosttax$family %in% unique(hosttax$family[hosttax$bin %in% bins])]), bins)
@@ -58,27 +62,38 @@ create_dat <- function(cme) {
     
     X <- all |> group_by(aid) |> summarize(X = sum(x)) |> pull(X)
     
-    list(n = nrow(all),
+    lister <- list(n = nrow(all),
          nbin = length(p),
          naid = length(unique(all$aid)),
          bin = all$host_bin,
          p = p,
-         aid = all$aid,
+         # aid = all$aid,
          # Y = Z * X,
          x = all$x,
          mu = all$M * all$xcov,
          phi = all$M * all$xcov ^ 2 / (all$xvar - all$xcov),
-         X = X,
-         R = all$R,
+         # X = X,
+         # R = all$R,
          kappa = kappa,
          P = sum(p),
          f = pimeans[cme],
-         stat = all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat),
-         # T0 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 0),
-         # T1 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 1),
+         # stat = all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat),
+         T0 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 0),
+         T1 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 1),
          s = all |> group_by(aid) |> summarize(n = n()) |> pull(n)
          )
+    
+    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, lister$T0, lister$T1)), 
+              paste0("juliadfs/", cme, "_1.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi), 
+              paste0("juliadfs/", cme, "_n.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$p), 
+              paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$s), 
+              paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
 }
+
+create_dat("c3")
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))
@@ -96,12 +111,12 @@ fit_R0 <- function(cme) {
                         chains = 4,
                         iter_warmup = 1000,
                         iter_sampling = 1000,
-                        parallel_chains = 4,
-                        init = list(
-                            list(scR0 = 1.75, leta = 1),
-                            list(scR0 = 1.25, leta = 1.5),
-                            list(scR0 = 0.75, leta = 2),
-                            list(scR0 = 0.25, leta = 2.5)))
+                        parallel_chains = 4)
+                        # init = list(
+                        #     list(scR0 = 1.75, leta = 1),
+                        #     list(scR0 = 1.25, leta = 1.5),
+                        #     list(scR0 = 0.75, leta = 2),
+                        #     list(scR0 = 0.25, leta = 2.5)))
                     
                     tryCatch(
                         {
@@ -117,12 +132,12 @@ fit_R0 <- function(cme) {
         TimeoutException = function(ex) cat("Timeout. Skipping.\n")
     )
     
-    # fit <- mod$sample(
-    #     data = dat[dat != "R"],
-    #     chains = 4,
-    #     iter_warmup = 1000,
-    #     iter_sampling = 1000,
-    #     parallel_chains = 4,
+    fit <- mod$sample(
+        data = dat[dat != "R"],
+        chains = 4,
+        iter_warmup = 1000,
+        iter_sampling = 1000,
+        parallel_chains = 4)
     #     init = list(
     #         list(scR0 = 1.75, leta = 1),
     #         list(scR0 = 1.25, leta = 1.5),
@@ -135,44 +150,44 @@ fit_R0 <- function(cme) {
         #     list(scR0 = 1.75, leta = 2.5)))
         # fixed_param = T)
     
-    # mcmc_trace(fit$draws(format = "df", variables = "scR0")) + theme_classic()
-    # mcmc_trace(fit$draws(format = "df", variables = "leta")) + theme_classic()
-    # 
-    # GGally::ggpairs(fit$draws(format = "df") |> select(scR0, leta))
-    # 
-    # realtab <- data.frame(R = dat$R, aid = dat$aid) |>
-    #     group_by(aid) |> summarize(X = sum(R > 0)) |>
-    #     mutate(X = factor(X, levels = 0:22)) |>
-    #     pull(X) |> table()
-    # realdf <- data.frame(name = 0:22, m = as.numeric(realtab / sum(realtab))) |>
-    #     mutate(u = m, l = m, class = "data")
-    # 
-    # statsimtab <- fit$draws(format = "df") |>
-    #     select(starts_with("stat_sim[")) |>
-    #     apply(1, \(x) {
-    #         tab <- table(factor(x, levels = 0:22))
-    #         tab / sum(tab)
-    #         }) |> t() |> data.frame()
-    # 
-    # statsimtab |>
-    #     pivot_longer(everything()) |>
-    #     mutate(name = as.numeric(str_remove(name, "X"))) |>
-    #     group_by(name) |>
-    #     summarize(m = mean(value),
-    #               u = quantile(value, 0.975),
-    #               l = quantile(value, 0.025)) |>
-    #     mutate(class = "fit") |>
-    #     rbind(realdf) |>
-    #     ggplot(aes(x = name, y = m, color = class, shape = class)) +
-    #     geom_linerange(aes(ymin = l, ymax = u)) +
-    #     geom_point() +
-    #     scale_color_manual(values = c("#36cfe3", "black"), name = "") +
-    #     scale_shape_manual(values = c(19, 3), name = "") +
-    #     labs(x = "# infected bins", y = "frequency") +
-    #     ggtitle("c4") +
-    #     theme_classic() +
-    #     theme(text = element_text(size = 12, family = "mono"),
-    #           axis.title.y = element_text(angle = 0, vjust = 0.5))
+    mcmc_trace(fit$draws(format = "df", variables = "scR0")) + theme_classic()
+    mcmc_trace(fit$draws(format = "df", variables = "leta")) + theme_classic()
+    
+    GGally::ggpairs(fit$draws(format = "df") |> select(scR0, leta))
+    
+    realtab <- data.frame(R = dat$R, aid = dat$aid) |>
+        group_by(aid) |> summarize(X = sum(R > 0)) |>
+        mutate(X = factor(X, levels = 0:22)) |>
+        pull(X) |> table()
+    realdf <- data.frame(name = 0:22, m = as.numeric(realtab / sum(realtab))) |>
+        mutate(u = m, l = m, class = "data")
+
+    statsimtab <- fit$draws(format = "df") |>
+        select(starts_with("stat_sim[")) |>
+        apply(1, \(x) {
+            tab <- table(factor(x, levels = 0:22))
+            tab / sum(tab)
+            }) |> t() |> data.frame()
+
+    statsimtab |>
+        pivot_longer(everything()) |>
+        mutate(name = as.numeric(str_remove(name, "X"))) |>
+        group_by(name) |>
+        summarize(m = mean(value),
+                  u = quantile(value, 0.975),
+                  l = quantile(value, 0.025)) |>
+        mutate(class = "fit") |>
+        rbind(realdf) |>
+        ggplot(aes(x = name, y = m, color = class, shape = class)) +
+        geom_linerange(aes(ymin = l, ymax = u)) +
+        geom_point() +
+        scale_color_manual(values = c("#36cfe3", "black"), name = "") +
+        scale_shape_manual(values = c(19, 3), name = "") +
+        labs(x = "# infected bins", y = "frequency") +
+        ggtitle("c4") +
+        theme_classic() +
+        theme(text = element_text(size = 12, family = "mono"),
+              axis.title.y = element_text(angle = 0, vjust = 0.5))
     
     # write_csv(fit$draws(format = "df") |> select(scR0, leta), paste0("stanfits/", cme, ".csv"))
     # write_csv(data.frame(fit$diagnostic_summary()), paste0("standiagnostics/", cme, ".csv"))

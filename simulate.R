@@ -1,5 +1,12 @@
-runner <- function(scR0, leta) {
+runner <- function(scR0, leta, ncat) {
     P = dat$P
+        
+    scR0 <- 1
+    leta <- 4.5
+    
+    # scR0 <- 1.4
+    # leta <- 10
+
     eta <- 10 ^ leta
     R0 <- scR0 * eta
     
@@ -14,7 +21,7 @@ runner <- function(scR0, leta) {
     # bxy <- matrix(0, nrow = dat$nbin, ncol = 3)
     
     SigmaxYy <- matrix(0, dat$nbin, 6)
-    Sigmaxy <- matrix(0, dat$nbin, 3)
+    # Sigmaxy <- matrix(0, dat$nbin, 3)
     
     Sigma22 <- matrix(0, 2, 2)
     
@@ -85,7 +92,7 @@ runner <- function(scR0, leta) {
     #     if (Ycondmu[i] < 1e-12) Ycondmu[i] = 1e-12
     #     if (Ycondmu[i] > 1-1e-12) Ycondmu[i] = 1-1e-12
     # }
-    # Ycondvar <- SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]
+    Ycondvar <- SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]
 
     Sigma22[2, 2] <- SigmaXY[3]
     for (i in 1:dat$n) {
@@ -102,34 +109,77 @@ runner <- function(scR0, leta) {
         } else if (z[i] > 1-1e-16) z[i] = 1-1e-16
     }
 
-    # thetac <- rep(0, dat$n)
-    # thetac <- 1 - exp(dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi)))
+    thetac <- rep(0, dat$n)
+    thetac <- 1 - exp(dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi)))
 
-    thetal <- dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi))
+    # thetal <- dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi))
 
-    ret <- rep(0, dat$naid)
+    # ret <- rep(0, dat$naid)
     # ret2 <- rep(0, dat$naid)
     # ret3 <- rep(0, dat$naid)
-    pos = 1
     
+    ret <- matrix(0, dat$naid, ncat)
+    
+    pos = 1
     for (i in 1:dat$naid) {
         # hold <- poisbinom::rpoisbinom(10000, thetac[pos:(pos + dat$s[i] - 1)])
         # ret[i] = mean(hold == 0)
         # ret2[i] = mean(hold == 1)
         # ret3[i] = mean(hold == 2)
-        ret[i] = sum(thetal[pos:(pos + dat$s[i] - 1)])
+        # ret[i] = sum(thetal[pos:(pos + dat$s[i] - 1)])
+        ret[i, ] <- poisbinom::dpoisbinom(0:(ncat - 1), thetac[pos:(pos + dat$s[i] - 1)])
+        # keep <- is.na(ret[i, ]) | is.infinite(ret[i, ]) | ret[i, ] <= 0
+        # ret[i, ][keep] <- min(ret[i, ][!keep])
         pos = pos + dat$s[i]
     }
+    
+    pmn_mu <- colSums(ret)
+    
+    pmn_sigma <- matrix(0, ncat, ncat)
+    for (i in 1:dat$naid) {
+        pmn_sigma <- pmn_sigma + diag(ret[i, ]) - as.matrix(ret[i, ]) %*% t(ret[i, ])
+    }
+
+    # plot(datavec)
+    # plot(pmn_mu)
+
+    
+    log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
+                         upper = datavec + 0.5 - pmn_mu,
+                         sigma = pmn_sigma)[[1]])
+    
+    # data.frame(pmn_sigma) |>
+    #     mutate(y = 1:ncat) |>
+    #     pivot_longer(-y) |>
+    #     mutate(x = as.numeric(str_remove(name, "X"))) |>
+    #     ggplot(aes(x = x, y = y, fill = value)) +
+    #     geom_tile() + scale_fill_viridis_c(option = 14, direction = 1) +
+    #     coord_equal() + theme_classic()
+
     # c(mean(ret), mean(ret2), mean(ret3), mean(z))
     
-    BayesRTMB::log_sum_exp(ret) - log(length(ret))
+    # BayesRTMB::log_sum_exp(ret) - log(length(ret))
     
+    # ret <- rep(0, dat$naid)
+    # pos = 1
     # for (i in 1:dat$naid) {
     #     ret[i] = poisbinom::rpoisbinom(1, thetac[pos:(pos + dat$s[i] - 1)])
     #     pos = pos + dat$s[i]
     # }
     # plot(table(ret))
 }
+
+ncat <- 2
+datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
+
+runner(1.05, 4.5, 2)
+runner(0.0001, 4.3, 2)
+
+testsamp1 <- floor(runif(1000, -10, 10))
+testsamp2 <- floor(runif(1000, -10, 10))
+plot(mnormt::dmnorm(cbind(testsamp1, testsamp2), varcov = pmn_sigma, log = T),
+     log(mnormt::pmnorm(cbind(testsamp1, testsamp2) + 0.5, varcov = pmn_sigma) -
+        mnormt::pmnorm(cbind(testsamp1, testsamp2) - 0.5, varcov = pmn_sigma)))
 
 alldiag <- list.files("standiagnostics", full.names = T)
 allfit <- list.files("stanfits", full.names = T)

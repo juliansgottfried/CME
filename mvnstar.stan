@@ -18,11 +18,11 @@ data {
     vector[n] phi; // read overdispersion per bin per aid
     // array[n] int R; // read counts per bin per aid
     
-    array[naid] int stat; // number of non-zero bins per aid
+    // array[naid] int stat; // number of non-zero bins per aid
     array[naid] int s; // number of bins per aid
     
-    // int T0; // number of subjects with 0 infected bins
-    // int T1; // number of subjects with 1 infected bin
+    int T0; // number of subjects with 0 infected bins
+    int T1; // number of subjects with 1 infected bin
     
     real kappa; // compound community parameter
 }
@@ -71,7 +71,7 @@ model {
     row_vector[2] Sigma12; // xYy covariance, i.e. without variances
 
     // vector[naid] Ycondmu; // conditional infected abundance per aid, given X
-    // real Ycondvar; // conditional variance of infected abundance per aid, given X
+    real Ycondvar; // conditional variance of infected abundance per aid, given X
 
     real ycondmu; // conditional infected abundance per bin per aid, given x, Y
     vector[n] z; // vector of all fractions
@@ -137,7 +137,7 @@ model {
     }
     
     // Ycondmu = EY + (SigmaXY[2] / SigmaXY[1]) .* (X - P);
-    // Ycondvar = SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2];
+    Ycondvar = SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2];
 
     Sigma22[2, 2] = SigmaXY[3];
     for (i in 1:n) {
@@ -150,37 +150,43 @@ model {
         ycondmu = Ey[bin[i]] + (Sigma12 / Sigma22)[1] * (x[i] - p[bin[i]]);
         // ycondmu = Ey[bin[i]] + (Sigmaxy[bin[i], 2] / Sigmaxy[bin[i], 1]) * (x[i] - p[bin[i]]);
         
+        // if (is_nan(ycondmu)) {
+        //     print("Ey: ", Ey[bin[i]]);
+        //     print("S12: ", Sigma12[2]);
+        //     print("S22: ", Sigma22[2, 2]);
+        // }
+        
         z[i] = ycondmu / x[i];
         // z[i] = -log_sum_exp(-log_sum_exp(a * z[i], a * 1e-16), -a) / a;
         if (z[i] < 1e-16) { z[i] = 1e-16;
         } else if (z[i] > 1-1e-16) z[i] = 1-1e-16;
     }
 
-    // Y ~ normal(Ycondmu, Ycondvar);
+    // 0 ~ normal(0, Ycondvar);
     // R ~ neg_binomial_2(mu .* z, phi);
 
-    vector[n] ltheta;
-    ltheta = phi .* (log(phi) - log(mu .* z + phi));
+    // vector[n] ltheta;
+    // ltheta = phi .* (log(phi) - log(mu .* z + phi));
     
-    // vector[n] thetac;
-    // thetac = 1 - exp(phi .* (log(phi) - log(mu .* z + phi)));
-    // for (i in 1:n) {
-    //     if (thetac[i] < 1e-16) { thetac[i] = 1e-16;
-    //     } else if (thetac[i] > 1-1e-16) thetac[i] = 1-1e-16;
-    // }
+    vector[n] thetac;
+    thetac = 1 - exp(phi .* (log(phi) - log(mu .* z + phi)));
+    for (i in 1:n) {
+        if (thetac[i] < 1e-16) { thetac[i] = 1e-16;
+        } else if (thetac[i] > 1-1e-16) thetac[i] = 1-1e-16;
+    }
 
     int pos; // counter
     pos = 1;
     
-    // vector[naid] pmf0; // probabilities for 0
-    // vector[naid] pmf1; // probabilities for 1
+    vector[naid] pmf0; // probabilities for 0
+    vector[naid] pmf1; // probabilities for 1
     
     for (i in 1:naid) {
-        if (stat[i] == 0) {
-            target += sum(segment(ltheta, pos, s[i]));
-        } else {
-            target += log1m_exp(sum(segment(ltheta, pos, s[i])));
-        }
+        // if (stat[i] == 0) {
+        //     target += sum(segment(ltheta, pos, s[i]));
+        // } else {
+        //     target += log1m_exp(sum(segment(ltheta, pos, s[i])));
+        // }
         
         // if (stat[i] == 0) {
         //     target += poisson_binomial_lpmf(0 | segment(thetac, pos, s[i]));
@@ -196,15 +202,26 @@ model {
         
         // stat[i] ~ poisson_binomial(segment(thetac, pos, s[i]));
         
-        // pmf0[i] = exp(poisson_binomial_lpmf(0 | segment(thetac, pos, s[i])));
-        // pmf1[i] = exp(poisson_binomial_lpmf(1 | segment(thetac, pos, s[i])));
-        // if (pmf0[i] < 1e-16) { pmf0[i] = 1e-16;
-        // } else if (pmf0[i] > 1-1e-16) pmf0[i] = 1-1e-16;
-        // if (pmf1[i] < 1e-16) { pmf1[i] = 1e-16;
-        // } else if (pmf1[i] > 1-1e-16) pmf1[i] = 1-1e-16;
+        pmf0[i] = exp(poisson_binomial_lpmf(0 | segment(thetac, pos, s[i])));
+        pmf1[i] = exp(poisson_binomial_lpmf(1 | segment(thetac, pos, s[i])));
+        if (pmf0[i] < 1e-16) { pmf0[i] = 1e-16;
+        } else if (pmf0[i] > 1-1e-16) pmf0[i] = 1-1e-16;
+        if (pmf1[i] < 1e-16) { pmf1[i] = 1e-16;
+        } else if (pmf1[i] > 1-1e-16) pmf1[i] = 1-1e-16;
         
         pos = pos + s[i];
     }
+    
+    matrix[2, 2] finalsigma = rep_matrix(0, 2, 2);
+    vector[2] tmpvec;
+    for (i in 1:naid) {
+        tmpvec = [pmf0[i], pmf1[i]]';
+        finalsigma = add_diag(finalsigma, tmpvec);
+        finalsigma -= tmpvec * tmpvec';
+    }
+    
+    // should replace with a discretized version
+    [T0, T1] ~ multi_normal([sum(pmf0), sum(pmf1)], finalsigma);
     
     // T0 ~ poisson_binomial(pmf0);
     // T1 ~ poisson_binomial(pmf1);
@@ -216,8 +233,6 @@ generated quantities {
     // 
     // real eta = 10 ^ leta;
     // real R0 = scR0 * eta;
-    
-    // real eta = 10 ^ 5;
     
     real EY; // expected infected abundance per aid
     vector[nbin] Ey; // expected infected abundance per bin per aid
@@ -242,7 +257,7 @@ generated quantities {
     row_vector[2] Sigma12; // xYy covariance, i.e. without variances
 
     // vector[naid] Ycondmu; // conditional infected abundance per aid, given X
-    // real Ycondvar; // conditional variance of infected abundance per aid, given X
+    real Ycondvar; // conditional variance of infected abundance per aid, given X
 
     real ycondmu; // conditional infected abundance per bin per aid, given x, Y
     vector[n] z; // vector of all fractions
@@ -308,7 +323,7 @@ generated quantities {
     }
     
     // Ycondmu = EY + (SigmaXY[2] / SigmaXY[1]) .* (X - P);
-    // Ycondvar = SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2];
+    Ycondvar = SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2];
 
     Sigma22[2, 2] = SigmaXY[3];
     for (i in 1:n) {
@@ -327,8 +342,11 @@ generated quantities {
         } else if (z[i] > 1-1e-16) z[i] = 1-1e-16;
     }
 
-    // array[n] int R_sim;
-    // R_sim = neg_binomial_2_rng(mu .* z, phi);
+    // 0 ~ normal(0, Ycondvar);
+    // R ~ neg_binomial_2(mu .* z, phi);
+
+    // vector[n] ltheta;
+    // ltheta = phi .* (log(phi) - log(mu .* z + phi));
     
     vector[n] thetac;
     thetac = 1 - exp(phi .* (log(phi) - log(mu .* z + phi)));
@@ -336,6 +354,9 @@ generated quantities {
         if (thetac[i] < 1e-16) { thetac[i] = 1e-16;
         } else if (thetac[i] > 1-1e-16) thetac[i] = 1-1e-16;
     }
+    
+    // array[n] int R_sim;
+    // R_sim = neg_binomial_2_rng(mu .* z, phi);
     
     array[naid] int stat_sim;
     int pos;

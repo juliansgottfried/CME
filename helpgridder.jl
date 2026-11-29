@@ -1,0 +1,277 @@
+module fs
+
+import DelimitedFiles as DF
+import Distributions as D
+import LinearAlgebra as LA
+import MvNormalCDF as MVN
+
+function empties(n, nbin, naid)
+    Ey = zeros(Float64, nbin)
+
+    AXY = zeros(Float64, 3, 3)
+    AxYy = zeros(Float64, 6, 6)
+
+    sXY = zeros(Float64, 2)
+    sxYy = zeros(Float64, nbin, 3)
+
+    bXY = zeros(Float64, 3)
+    bxYy = zeros(Float64, nbin, 6)
+
+    SigmaXY = zeros(Float64, 3)
+    SigmaxYy = zeros(Float64, nbin, 6)
+
+    Sigma22 = zeros(Float64, 2, 2)
+
+    Sigma12 = zeros(Float64, 2)'
+
+    z = zeros(Float64, n)
+
+    theta = zeros(Float64, n)
+
+    probs = zeros(Float64, naid, 2)
+
+    finalmu = zeros(Float64, 2)
+    finalsigma = zeros(Float64, 2, 2)
+
+    (Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+end
+
+function prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
+    AXY[1, 1] = -2kappa
+    AxYy[1, 1] = -2kappa
+    sXY[1] = sqrt(P * (1 - P))
+    sxYy[:, 1] .= sqrt.(p .* (1.0 .- p))
+    bXY[1] = -sXY[1] ^ 2
+    bxYy[:, 1] .= -sxYy[:, 1] .^ 2
+end
+
+function getEY(kappa, eta, R0, P, f)
+    (-(kappa + eta - R0 * P) + sqrt((kappa + eta - R0 * P) ^ 2 - 4 * R0 * (-kappa * P * f))) / (2 * R0)
+end
+
+function fillEy!(kappa, eta, R0, f, EY, p, Ey)
+    Ey .= p * (kappa * f + R0 * EY) / (kappa + eta + R0 * EY)
+end
+
+function fillAXY!(kappa, eta, R0, EY, P, AXY)
+    AXY[2, 1] = R0 * EY
+    AXY[2, 2] = -2kappa - eta + R0 * (P - 2 * EY)
+    AXY[3, 2] = 2R0 * EY
+    AXY[3, 3] = -2kappa - 2 * eta + 2 * R0 * (P - 2 * EY)
+end
+
+function fillAxYy!(kappa, eta, R0, EY, P, AxYy)
+    AxYy[2, 2] = -2kappa - eta + R0 * (P - 2EY)
+    AxYy[3, 1] = R0 * EY
+    AxYy[3, 3] = -2kappa - eta - R0 * EY
+    AxYy[4, 4] = -2kappa - 2eta + 2R0 * (P - 2EY)
+    AxYy[5, 2] = R0 * EY
+    AxYy[5, 5] = -kappa - eta - R0 * EY
+    AxYy[6, 3] = 2R0 * EY
+    AxYy[6, 6] = -2kappa - 2eta - 2R0 * EY
+end
+
+function fillsXY!(EY, sXY)
+    sXY[2] = sqrt(EY * (1 - EY))
+end
+
+function fillsxYy!(EY, Ey, nbin, sxYy)
+    sxYy[:, 2] .= [sqrt(EY * (1.0 - EY)) for _ in 1:nbin]
+    sxYy[:, 3] .= sqrt.(Ey .* (1.0 .- Ey))
+end
+
+function fillbXY!(sXY, bXY)
+    bXY[2] = -sXY[1] * sXY[2]
+    bXY[3] = -sXY[2] ^ 2
+end
+
+function fillbxYy!(sxYy, bxYy)
+    bxYy[:, 2] .= -sxYy[:, 1] .* sxYy[:, 2]
+    bxYy[:, 3] .= -sxYy[:, 1] .* sxYy[:, 3]
+    bxYy[:, 4] .= -sxYy[:, 2] .^ 2
+    bxYy[:, 5] .= -sxYy[:, 2] .* sxYy[:, 3]
+    bxYy[:, 6] .= -sxYy[:, 3] .^ 2
+end
+
+function fillSigmaXY!(AXY, bXY, SigmaXY)
+    SigmaXY .= AXY \ bXY
+end
+
+function fillAxYy_i!(i, R0, p, Ey, AxYy)
+    AxYy[3, 2] = R0 * (p[i] - Ey[i])
+    AxYy[5, 4] = AxYy[3, 2]
+    AxYy[6, 5] = 2AxYy[3, 2]
+end
+
+function getSigmaxYy_i!(i, AxYy, bxYy, SigmaxYy)
+    SigmaxYy[i, :] .= AxYy \ bxYy[i, :]
+end
+
+function fillSigmaxYy!(i, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    fillAxYy_i!(i, R0, p, Ey, AxYy)
+    getSigmaxYy_i!(i, AxYy, bxYy, SigmaxYy)
+end
+
+function fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    for i in 1:nbin
+        fillSigmaxYy!(i, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    end
+end
+
+function fillSigma22!(SigmaXY, Sigma22)
+    Sigma22[2, 2] = SigmaXY[3]
+end
+
+function fillSigma22_i!(SigmaxYy, bin_i, Sigma22)
+    Sigma22[1, 1] = SigmaxYy[bin_i, 1]
+    Sigma22[2, 1] = SigmaxYy[bin_i, 2]
+    Sigma22[1, 2] = SigmaxYy[bin_i, 2]
+end
+
+function getSigma12_i!(Sigma12, SigmaxYy, bin_i)
+    Sigma12 .= [SigmaxYy[bin_i, 3]; SigmaxYy[bin_i, 5]]'
+end
+
+function getz(bin_i, Ey, Sigma12, Sigma22, x_i, p)
+    (Ey[bin_i] + (Sigma12 / Sigma22)[1] * (x_i - p[bin_i])) / x_i
+end
+
+function checkz!(z, i)
+    if z[i] < 1e-16 z[i] = 1e-16
+    elseif z[i] > 1-1e-16 z[i] = 1-1e-16
+    end
+end
+
+function fillz!(i, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+    bin_i = bin[i]
+    fillSigma22_i!(SigmaxYy, bin_i, Sigma22)
+    getSigma12_i!(Sigma12, SigmaxYy, bin_i)
+    z[i] = getz(bin_i, Ey, Sigma12, Sigma22, x[i], p)
+    checkz!(z, i)
+end
+
+function fillzloop!(n, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+    for i in 1:n
+        fillz!(i, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+    end
+end
+
+function filltheta!(phi, mu, z, theta)
+    @. theta = 1 - exp(phi * (log(phi) - log(mu * z + phi)))
+end
+
+function fillprobs!(i, s_i, pos, theta, probs)
+    probs[i, :] .= D.pdf.(D.PoissonBinomial(theta[pos:(pos + s_i - 1)]), 0:1)
+end
+
+function pb!(i, s_i, pos, theta, probs)
+    fillprobs!(i, s_i, pos, theta, probs)
+    pos + s_i
+end
+
+function pbloop!(naid, s, theta, probs)
+    pos = 1
+    for i in 1:naid
+        pos = pb!(i, s[i], pos, theta, probs)
+    end
+end
+
+function fillfinalmu!(probs, finalmu)
+    finalmu .= sum(eachrow(probs))
+end
+
+function fillfinalsigma!(probs_i, finalsigma)
+    finalsigma .+= LA.diagm(probs_i) .- probs_i * probs_i'
+end
+
+function fillfinalsigmaloop!(naid, probs, finalsigma)
+    finalsigma .= 0
+    for i in 1:naid
+        @views fillfinalsigma!(probs[i, :], finalsigma)
+    end
+end
+
+function getlikelihood(finalmu, finalsigma, hist)
+    llik, _ = log.(MVN.mvnormcdf(D.MultivariateNormal(finalmu, finalsigma), hist .- 0.5, hist .+ 0.5))
+    llik
+end
+
+function likbody!(eta, R0,
+            n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s,
+            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+    EY = getEY(kappa, eta, R0, P, f)
+    fillEy!(kappa, eta, R0, f, EY, p, Ey)
+    fillAXY!(kappa, eta, R0, EY, P, AXY)
+    fillAxYy!(kappa, eta, R0, EY, P, AxYy)
+    fillsXY!(EY, sXY)
+    fillsxYy!(EY, Ey, nbin, sxYy)
+    fillbXY!(sXY, bXY)
+    fillbxYy!(sxYy, bxYy)
+    fillSigmaXY!(AXY, bXY, SigmaXY)
+    fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    fillSigma22!(SigmaXY, Sigma22)
+    fillzloop!(n, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+    filltheta!(phi, mu, z, theta)
+    pbloop!(naid, s, theta, probs)
+    fillfinalmu!(probs, finalmu)
+    fillfinalsigmaloop!(naid, probs, finalsigma)
+    getlikelihood(finalmu, finalsigma, hist)
+end
+
+function loaddata(cme)
+    df1 = DF.readdlm("juliadfs/$(cme)_1.csv", ',')
+    dfn = DF.readdlm("juliadfs/$(cme)_n.csv", ',')
+    dfnaid = DF.readdlm("juliadfs/$(cme)_naid.csv", ',')
+    dfnbin = DF.readdlm("juliadfs/$(cme)_nbin.csv", ',')
+
+    n = trunc(Int, df1[1])
+    nbin = trunc(Int, df1[2])
+    naid = trunc(Int, df1[3])
+    kappa = df1[4]
+    P = df1[5]
+    f = df1[6]
+    T0 = trunc(Int, df1[7])
+    T1 = trunc(Int, df1[8])
+    hist = [T0; T1]
+
+    bin = trunc.(Int, dfn[:, 1])
+    x = dfn[:, 2]
+    mu = dfn[:, 3]
+    phi = dfn[:, 4]
+
+    p = dfnbin
+
+    s = trunc.(Int, dfnaid)
+    
+    (n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s)
+end
+
+function main(cme, R0i, R0f, etai, etaf, m)
+    n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s = loaddata(cme)
+
+    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid)
+    prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
+
+    dR0 = (R0f - R0i) / m
+    R0seq = (R0i + dR0):dR0:R0f
+
+    deta = (etaf - etai) / m
+    etaseq = (etai + deta):deta:etaf
+
+    llik = zeros(Float64, m, m)
+    for i in eachindex(R0seq), j in eachindex(etaseq)
+        eta = 10.0 ^ etaseq[j]
+        R0 = 10.0 ^ R0seq[i]
+        if R0 / eta > 1 / P
+            llik[i, j] = 0
+            continue
+        end
+        # println("$R0, $eta")
+        llik[i, j] = fs.likbody!(eta, R0,
+            n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s,
+            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+    end
+    llik
+end
+
+end
