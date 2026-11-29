@@ -93,7 +93,7 @@ create_dat <- function(cme) {
               paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
 }
 
-create_dat("c3")
+create_dat("c30")
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))

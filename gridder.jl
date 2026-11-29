@@ -2,7 +2,7 @@ include("helpgridder.jl")
 using Plots
 import DelimitedFiles as DF
 
-cme = "c9"
+cme = "c30"
 
 llik = fs.main(cme, 1, 7, 1, 7, 100)
 heatmap(llik, color = :acton)
