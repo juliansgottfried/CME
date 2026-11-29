@@ -5,7 +5,7 @@ import Distributions as D
 import LinearAlgebra as LA
 import MvNormalCDF as MVN
 
-function empties(n, nbin, naid)
+function empties(n, nbin, naid, ncat)
     Ey = zeros(Float64, nbin)
 
     AXY = zeros(Float64, 3, 3)
@@ -28,10 +28,10 @@ function empties(n, nbin, naid)
 
     theta = zeros(Float64, n)
 
-    probs = zeros(Float64, naid, 2)
+    probs = zeros(Float64, naid, ncat)
 
-    finalmu = zeros(Float64, 2)
-    finalsigma = zeros(Float64, 2, 2)
+    finalmu = zeros(Float64, ncat)
+    finalsigma = zeros(Float64, ncat, ncat)
 
     (Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
 end
@@ -160,19 +160,19 @@ function filltheta!(phi, mu, z, theta)
     @. theta = 1 - exp(phi * (log(phi) - log(mu * z + phi)))
 end
 
-function fillprobs!(i, s_i, pos, theta, probs)
-    probs[i, :] .= D.pdf.(D.PoissonBinomial(theta[pos:(pos + s_i - 1)]), 0:1)
+function fillprobs!(i, s_i, ncat, pos, theta, probs)
+    probs[i, :] .= D.pdf.(D.PoissonBinomial(theta[pos:(pos + s_i - 1)]), 0:(ncat - 1))
 end
 
-function pb!(i, s_i, pos, theta, probs)
-    fillprobs!(i, s_i, pos, theta, probs)
+function pb!(i, s_i, ncat, pos, theta, probs)
+    fillprobs!(i, s_i, ncat, pos, theta, probs)
     pos + s_i
 end
 
-function pbloop!(naid, s, theta, probs)
+function pbloop!(naid, s, ncat, theta, probs)
     pos = 1
     for i in 1:naid
-        pos = pb!(i, s[i], pos, theta, probs)
+        pos = pb!(i, s[i], ncat, pos, theta, probs)
     end
 end
 
@@ -191,13 +191,17 @@ function fillfinalsigmaloop!(naid, probs, finalsigma)
     end
 end
 
-function getlikelihood(finalmu, finalsigma, hist)
-    llik, _ = log.(MVN.mvnormcdf(D.MultivariateNormal(finalmu, finalsigma), hist .- 0.5, hist .+ 0.5))
+function getlik1(finalmu, finalsigma, Ts)
+    llik, _ = log.(MVN.mvnormcdf(D.MultivariateNormal(finalmu, finalsigma), Ts .- 0.5, Ts .+ 0.5))
     llik
 end
 
+function getlik2(SigmaXY)
+    D.logpdf(D.Normal(0, SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]), 0)
+end
+
 function likbody!(eta, R0,
-            n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s,
+            n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s,
             Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
     EY = getEY(kappa, eta, R0, P, f)
     fillEy!(kappa, eta, R0, f, EY, p, Ey)
@@ -212,10 +216,10 @@ function likbody!(eta, R0,
     fillSigma22!(SigmaXY, Sigma22)
     fillzloop!(n, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
     filltheta!(phi, mu, z, theta)
-    pbloop!(naid, s, theta, probs)
+    pbloop!(naid, s, ncat, theta, probs)
     fillfinalmu!(probs, finalmu)
     fillfinalsigmaloop!(naid, probs, finalsigma)
-    getlikelihood(finalmu, finalsigma, hist)
+    getlik1(finalmu, finalsigma, Ts) + getlik2(SigmaXY)
 end
 
 function loaddata(cme)
@@ -223,6 +227,7 @@ function loaddata(cme)
     dfn = DF.readdlm("juliadfs/$(cme)_n.csv", ',')
     dfnaid = DF.readdlm("juliadfs/$(cme)_naid.csv", ',')
     dfnbin = DF.readdlm("juliadfs/$(cme)_nbin.csv", ',')
+    dfncat = DF.readdlm("juliadfs/$(cme)_ncat.csv", ',')
 
     n = trunc(Int, df1[1])
     nbin = trunc(Int, df1[2])
@@ -230,48 +235,78 @@ function loaddata(cme)
     kappa = df1[4]
     P = df1[5]
     f = df1[6]
-    T0 = trunc(Int, df1[7])
-    T1 = trunc(Int, df1[8])
-    hist = [T0; T1]
+    ncat = trunc(Int, df1[7])
 
     bin = trunc.(Int, dfn[:, 1])
     x = dfn[:, 2]
     mu = dfn[:, 3]
     phi = dfn[:, 4]
 
-    p = dfnbin
+    p = dfnbin[:, 1]
 
-    s = trunc.(Int, dfnaid)
+    s = trunc.(Int, dfnaid)[:, 1]
+
+    Ts = trunc.(Int, dfncat)[:, 1]
     
-    (n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s)
+    (n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s)
+end
+
+function makeseq(R0i, R0f, etai, etaf, m)
+    dR0 = (R0f - R0i) / m
+    deta = (etaf - etai) / m
+    ((R0i + dR0):dR0:R0f, (etai + deta):deta:etaf)
+end
+
+function profile(llik, R0seq, etaseq)
+    R0maxlik = maximum.(eachrow(llik))
+    etamaxlik = maximum.(eachcol(llik))
+
+    R0hatlik, whichRO = findmax(R0maxlik)
+    etahatlik, whicheta = findmax(etamaxlik)
+
+    R0stat = 2(R0hatlik .- R0maxlik)
+    etastat = 2(etahatlik .- etamaxlik)
+
+    R0interval = R0seq[R0stat .< 3.841459]
+    etainterval = etaseq[etastat .< 3.841459]
+
+    [minimum(R0interval); R0seq[whichRO]; maximum(R0interval);; 
+        minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
+end
+
+function profile0(llik, etaseq)
+    etamaxlik = maximum.(llik[1, :])
+    etahatlik, whicheta = findmax(etamaxlik)
+    etastat = 2(etahatlik .- etamaxlik)
+    etainterval = etaseq[etastat .< 3.841459]
+    [minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
 end
 
 function main(cme, R0i, R0f, etai, etaf, m)
-    n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s = loaddata(cme)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s = loaddata(cme)
 
-    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid)
+    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    dR0 = (R0f - R0i) / m
-    R0seq = (R0i + dR0):dR0:R0f
-
-    deta = (etaf - etai) / m
-    etaseq = (etai + deta):deta:etaf
+    R0seq, etaseq = makeseq(R0i, R0f, etai, etaf, m)
 
     llik = zeros(Float64, m, m)
     for i in eachindex(R0seq), j in eachindex(etaseq)
         eta = 10.0 ^ etaseq[j]
         R0 = 10.0 ^ R0seq[i]
         if R0 / eta > 1 / P
-            llik[i, j] = 0
+            llik[i, j] = -Inf
             continue
         end
-        # println("$R0, $eta")
         llik[i, j] = fs.likbody!(eta, R0,
-            n, nbin, naid, kappa, P, f, hist, bin, x, mu, phi, p, s,
+            n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s,
             Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
     end
-    llik
+
+    # ret = profile(llik, R0seq, etaseq)
+    ret = profile0(llik, etaseq)
+
+    (llik, ret)
 end
 
 end

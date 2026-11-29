@@ -8,7 +8,7 @@ setwd("~/Desktop/CME")
 
 hosttax <- read.table("cme_v2/hosts.txt", sep = "\t", header = T)
 
-create_dat <- function(cme) {
+create_dat <- function(cme, ncat) {
     if (!(cme %in% unique(assoc$cme_id))) {
         print("no")
         return()
@@ -77,23 +77,31 @@ create_dat <- function(cme) {
          kappa = kappa,
          P = sum(p),
          f = pimeans[cme],
-         # stat = all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat),
-         T0 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 0),
-         T1 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 1),
+         stat = all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat),
+         # T0 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 0),
+         # T1 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 1),
          s = all |> group_by(aid) |> summarize(n = n()) |> pull(n)
          )
     
-    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, lister$T0, lister$T1)), 
+    Ts <- as.numeric(table(factor(lister$stat, levels = 0:(ncat - 1))))
+    
+    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
               paste0("juliadfs/", cme, "_1.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi), 
+    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi),
               paste0("juliadfs/", cme, "_n.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$p), 
+    write_csv(data.frame(X1 = lister$p),
               paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$s), 
+    write_csv(data.frame(X1 = lister$s),
               paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
+    write_csv(data.frame(X1 = Ts),
+              paste0("juliadfs/", cme, "_ncat.csv"), col_names = F)
 }
 
-create_dat("c30")
+examine <- sapply(unique(assoc$cme_id), create_dat)
+View(t(examine))
+plot(t(examine))
+
+create_dat("c4", 2)
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))

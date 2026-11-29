@@ -1,8 +1,8 @@
 runner <- function(scR0, leta, ncat) {
     P = dat$P
         
-    scR0 <- 1
-    leta <- 4.5
+    # scR0 <- 1
+    # leta <- 4.5
     
     # scR0 <- 1.4
     # leta <- 10
@@ -142,11 +142,6 @@ runner <- function(scR0, leta, ncat) {
 
     # plot(datavec)
     # plot(pmn_mu)
-
-    
-    log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
-                         upper = datavec + 0.5 - pmn_mu,
-                         sigma = pmn_sigma)[[1]])
     
     # data.frame(pmn_sigma) |>
     #     mutate(y = 1:ncat) |>
@@ -160,20 +155,23 @@ runner <- function(scR0, leta, ncat) {
     
     # BayesRTMB::log_sum_exp(ret) - log(length(ret))
     
-    # ret <- rep(0, dat$naid)
-    # pos = 1
-    # for (i in 1:dat$naid) {
-    #     ret[i] = poisbinom::rpoisbinom(1, thetac[pos:(pos + dat$s[i] - 1)])
-    #     pos = pos + dat$s[i]
-    # }
-    # plot(table(ret))
+    ret <- rep(0, dat$naid)
+    pos = 1
+    for (i in 1:dat$naid) {
+        ret[i] = poisbinom::rpoisbinom(1, thetac[pos:(pos + dat$s[i] - 1)])
+        pos = pos + dat$s[i]
+    }
+    plot(table(ret))
+    
+    log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
+                         upper = datavec + 0.5 - pmn_mu,
+                         sigma = pmn_sigma)[[1]])
 }
 
-ncat <- 2
+ncat <- 5
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 
-runner(1.05, 4.5, 2)
-runner(0.0001, 4.3, 2)
+runner(10^(1.06 - 4.12), 4.12, ncat)
 
 testsamp1 <- floor(runif(1000, -10, 10))
 testsamp2 <- floor(runif(1000, -10, 10))
