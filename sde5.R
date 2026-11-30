@@ -89,21 +89,21 @@ create_dat <- function(cme, ncat) {
     
     Ts <- as.numeric(table(factor(lister$stat, levels = 0:(ncat - 1))))
     
-    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
-              paste0("juliadfs/", cme, "_1.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi, X5 = lister$aid),
-              paste0("juliadfs/", cme, "_n.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$p),
-              paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$s, X2 = lister$Y, X3 = lister$X),
-              paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
-    write_csv(data.frame(X1 = Ts),
-              paste0("juliadfs/", cme, "_ncat.csv"), col_names = F)
+    # write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
+    #           paste0("juliadfs/", cme, "_1.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi, X5 = lister$aid),
+    #           paste0("juliadfs/", cme, "_n.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$p),
+    #           paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$s, X2 = lister$Y, X3 = lister$X),
+    #           paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
+    # write_csv(data.frame(X1 = Ts),
+    #           paste0("juliadfs/", cme, "_ncat.csv"), col_names = F)
     
-    # lister
+    lister
 }
 
-dat <- create_dat("c10", 5)
+dat <- create_dat("c4", 5)
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))
@@ -247,3 +247,13 @@ simstat <- simproc |>
     summarize(stat = sum(R > 0)) |> ungroup()
 # simstat |> filter(R0 == 1) |> pull(stat) |> table() |> plot()
 simstat |> pull(stat) |> table() |> plot()
+
+
+checkP <- function(cme) {
+    filt <- assoc |> filter(cme_id == cme)
+    bins <- unique(filt$host_bin)
+    sum(colMeans(abundance[, colnames(abundance) %in% bins]))
+
+}
+ret <- lapply(cmes[order(as.numeric(str_remove(cmes, "c")))][1:10], checkP)
+range(1 / unlist(ret))

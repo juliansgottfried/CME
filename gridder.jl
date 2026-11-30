@@ -2,10 +2,9 @@ include("helpgridder.jl")
 using Plots
 import DelimitedFiles as DF
 
-cme = "c1"
+cme = "c4"
 
-llik, ret = fs.main(cme, 6, 10, 6, 9, 100)
-# llik = DF.readdlm("juliafits/$cme.csv", ',')
+llik, ret = fs.main(cme, 1.6, 1.8, 6, 8, 100)
 heatmap(llik, color = :acton)
 ret
-DF.writedlm("juliafits/$cme.csv", llik, ',')
+DF.writedlm("juliafits/$cme.csv", ret, ',')

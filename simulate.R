@@ -170,10 +170,10 @@ runner <- function(scR0, leta, ncat) {
          pmn_mu)
 }
 
-ncat <- 10
+ncat <- 5
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 
-runner(1.74, 6.64, ncat)
+runner(1.738, 6.68, ncat)
 
 testsamp1 <- floor(runif(1000, -10, 10))
 testsamp2 <- floor(runif(1000, -10, 10))

@@ -269,7 +269,11 @@ end
 function makeseq(R0i, R0f, etai, etaf, m)
     dR0 = (R0f - R0i) / m
     deta = (etaf - etai) / m
-    ((R0i + dR0):dR0:R0f, (etai + deta):deta:etaf)
+    R0seq = R0i:dR0:R0f
+    etaseq = etai:deta:etaf
+    if length(R0seq) != m R0seq = (R0i + dR0):dR0:R0f end
+    if length(etaseq) != m etaseq = (etai + deta):deta:etaf end
+    (R0seq, etaseq)
 end
 
 function profile(llik, R0seq, etaseq)
@@ -297,20 +301,16 @@ function main(cme, R0i, R0f, etai, etaf, m)
 
     R0seq, etaseq = makeseq(R0i, R0f, etai, etaf, m)
 
-    llik = zeros(Float64, m, m)
+    llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(R0seq), j in eachindex(etaseq)
         eta = 10.0 ^ etaseq[j]
-        # R0 = 10.0 ^ R0seq[i]
         R0 = R0seq[i] * eta
-        #=
-        if R0 / eta > 1 / P
-            llik[i, j] = -Inf
-            continue
+        try
+            llik[i, j] = fs.likbody!(eta, R0,
+                n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
+                Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+        catch
         end
-        =#
-        llik[i, j] = fs.likbody!(eta, R0,
-            n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
     end
 
     ret = profile(llik, R0seq, etaseq)
