@@ -6,7 +6,6 @@ addprocs(SlurmManager())
 @everywhere path = "/scratch/users/jgottf/CME"
 @everywhere include("$path/helpgridder.jl")
 @everywhere import DelimitedFiles as DF
-
 @everywhere cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
 
 pmap(1:201) do i
