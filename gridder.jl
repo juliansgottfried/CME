@@ -11,7 +11,7 @@ addprocs(SlurmManager())
 # 1:201
 # 202:402
 # 403:603
-pmap(1:201) do i
+pmap(202:402) do i
     fs.main(cme[i], 0, 5, 0, 15, 500, path)
 end
 
