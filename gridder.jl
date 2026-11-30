@@ -8,7 +8,7 @@ addprocs(SlurmManager())
 @everywhere import DelimitedFiles as DF
 @everywhere cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
 
-pmap(202:402) do i
+pmap(403:603) do i
     fs.main(cme[i], 0, 5, 0, 15, 200, path)
 end
 
