@@ -67,12 +67,12 @@ create_dat <- function(cme, ncat) {
          naid = length(unique(all$aid)),
          bin = all$host_bin,
          p = p,
-         # aid = all$aid,
-         # Y = Z * X,
+         aid = all$aid,
+         Y = Z * X,
          x = all$x,
          mu = all$M * all$xcov,
          phi = all$M * all$xcov ^ 2 / (all$xvar - all$xcov),
-         # X = X,
+         X = X,
          # R = all$R,
          kappa = kappa,
          P = sum(p),
@@ -83,25 +83,25 @@ create_dat <- function(cme, ncat) {
          s = all |> group_by(aid) |> summarize(n = n()) |> pull(n)
          )
     
-    Ts <- as.numeric(table(factor(lister$stat, levels = 0:(ncat - 1))))
+    # Ts <- as.numeric(table(factor(lister$stat, levels = 0:(ncat - 1))))
     
-    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
-              paste0("juliadfs/", cme, "_1.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi),
-              paste0("juliadfs/", cme, "_n.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$p),
-              paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
-    write_csv(data.frame(X1 = lister$s),
-              paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
-    write_csv(data.frame(X1 = Ts),
-              paste0("juliadfs/", cme, "_ncat.csv"), col_names = F)
+    # write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
+    #           paste0("juliadfs/", cme, "_1.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi),
+    #           paste0("juliadfs/", cme, "_n.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$p),
+    #           paste0("juliadfs/", cme, "_nbin.csv"), col_names = F)
+    # write_csv(data.frame(X1 = lister$s),
+    #           paste0("juliadfs/", cme, "_naid.csv"), col_names = F)
+    # write_csv(data.frame(X1 = Ts),
+    #           paste0("juliadfs/", cme, "_ncat.csv"), col_names = F)
 }
 
 examine <- sapply(unique(assoc$cme_id), create_dat)
 View(t(examine))
 plot(t(examine))
 
-create_dat("c4", 2)
+dat <- create_dat("c4", 2)
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))

@@ -109,10 +109,10 @@ function gettime(sol, J)
     min(div(T, 2), J):stepper:T
 end
 
-function runner(i, j, Xbar, xbar, κ, π, R0, η, J)
-    p = (Xbar, xbar[j], κ, π, R0[i], η)
+function runner(i, Xbar, xbar, κ, π, R0, η, J)
+    p = (Xbar, xbar[i], κ, π, R0, η)
 
-    u0 = [Xbar; xbar[j]; Xbar * π; xbar[j] * π]
+    u0 = [Xbar; xbar[i]; Xbar * π; xbar[i] * π]
 
     prob = SDE.SDEProblem(f!, g!, 
         u0, (0.0, 1.0), p)
@@ -127,13 +127,13 @@ function runner(i, j, Xbar, xbar, κ, π, R0, η, J)
     (outX[idx][timeidx], outx[idx][timeidx], outY[idx][timeidx], outy[idx][timeidx])
 end
 
-function overbins(i, Xbar, xbar, κ, π, R0, η, J)
+function overbins(Xbar, xbar, κ, π, R0, η, J)
     print(1)
-    outX, outx, outY, outy = runner(i, 1, Xbar, xbar, κ, π, R0, η, J)
+    outX, outx, outY, outy = runner(1, Xbar, xbar, κ, π, R0, η, J)
     collector = [outX;; outY;; outx;; outy]
-    for j in 2:size(xbar)[1]
-        print(j)
-        outX, outx, outY, outy = runner(i, j, Xbar, xbar, κ, π, R0, η, J)
+    for i in 2:size(xbar)[1]
+        print(i)
+        outX, outx, outY, outy = runner(i, Xbar, xbar, κ, π, R0, η, J)
         collector = [collector;; outx;; outy]
     end
     collector

@@ -87,11 +87,11 @@ runner <- function(scR0, leta, ncat) {
         # Sigmaxy[i, ] = solve(Axy) %*% bxy[i, ]
     }
     
-    # Ycondmu <- with(dat, EY + (SigmaXY[2] / SigmaXY[1]) * (X - P))
-    # for (i in 1:dat$naid) {
-    #     if (Ycondmu[i] < 1e-12) Ycondmu[i] = 1e-12
-    #     if (Ycondmu[i] > 1-1e-12) Ycondmu[i] = 1-1e-12
-    # }
+    Ycondmu <- with(dat, EY + (SigmaXY[2] / SigmaXY[1]) * (dat$X - P))
+    for (i in 1:dat$naid) {
+        if (Ycondmu[i] < 1e-16) Ycondmu[i] = 1e-16
+        if (Ycondmu[i] > 1-1e-16) Ycondmu[i] = 1-1e-16
+    }
     Ycondvar <- SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]
 
     Sigma22[2, 2] <- SigmaXY[3]
@@ -100,8 +100,8 @@ runner <- function(scR0, leta, ncat) {
         Sigma22[2, 1] = SigmaxYy[dat$bin[i], 2]
         Sigma22[1, 2] = SigmaxYy[dat$bin[i], 2]
         Sigma12 = c(SigmaxYy[dat$bin[i], 3], SigmaxYy[dat$bin[i], 5])
-        # ycondmu = with(dat, Ey[bin[i]] + (Sigma12 %*% solve(Sigma22)) %*% c(x[i] - p[bin[i]], 0))
-        ycondmu = Ey[dat$bin[i]] + (Sigma12 %*% solve(Sigma22))[1] * (dat$x[i] - dat$p[dat$bin[i]])
+        ycondmu = with(dat, Ey[bin[i]] + (Sigma12 %*% solve(Sigma22)) %*% c(x[i] - p[bin[i]], dat$Y[dat$aid[i]] - Ycondmu[dat$aid[i]]))
+        # ycondmu = Ey[dat$bin[i]] + (Sigma12 %*% solve(Sigma22))[1] * (dat$x[i] - dat$p[dat$bin[i]])
         # ycondmu = Ey[dat$bin[i]] + (Sigmaxy[dat$bin[i], 2] / Sigmaxy[dat$bin[i], 1]) * (dat$x[i] - dat$p[dat$bin[i]])
         z[i] = ycondmu / dat$x[i]
         # z[i] = -matrixStats::logSumExp(c(-matrixStats::logSumExp(c(a * z[i], a * 1e-16)), -a)) / a
@@ -168,10 +168,10 @@ runner <- function(scR0, leta, ncat) {
                          sigma = pmn_sigma)[[1]])
 }
 
-ncat <- 5
+ncat <- 2
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 
-runner(10^(1.06 - 4.12), 4.12, ncat)
+runner(0.0000001, 9, ncat)
 
 testsamp1 <- floor(runif(1000, -10, 10))
 testsamp2 <- floor(runif(1000, -10, 10))
@@ -307,15 +307,29 @@ ret |>
     geom_line() +
     theme_classic()
 
-juliasim <- data.frame(matrix(0, nrow = 30, ncol = 2))
-for (i in 1:30) {
-    tmpz <- read_csv(paste0("simulations_etaverysmall/z_", i, ".csv"), col_names = F)
-    tmpz <- c(as.matrix(tmpz))
-    # tmpz[tmpz < 0] <- 0
-    # tmpz[tmpz > 1] <- 1
-    tmpz <- tmpz[!is.na(tmpz)]
-    juliasim[i, ] <- c(R0s[i], mean(tmpz))
+juliaret <- array(NA, dim = c(13, 13, 4))
+for (i in 1:13) {
+    for (j in 1:13) {
+        fn <- paste0("simulations/z_", i, "_", j, ".csv")
+        if (!file.exists(fn)) next
+        tmpz <- as.matrix(read_csv(paste0("simulations/z_", i, "_", j, ".csv"), col_names = F))
+        tmpz[tmpz < 0] <- 0
+        tmpz[tmpz > 1] <- 1
+        juliaret[i, j, 1] <- mean(tmpz)
+        juliaret[i, j, 2] <- mean(apply(tmpz, 1, var))
+        juliaret[i, j, 3] <- mean(cor(tmpz))
+        juliaret[i, j, 4] <- mean(cov(tmpz))
+    }
 }
+data.frame(juliaret[,,3]) |> 
+    mutate(R0 = 1:13) |> 
+    pivot_longer(-R0) |> mutate(eta = as.numeric(str_remove(name, "X"))) |> 
+    # filter(eta == 7) |> 
+    ggplot(aes(x = eta, y = R0, fill = (value))) +
+    geom_tile() +
+    scale_fill_viridis_c(option = 14, na.value = "white") +
+    theme_classic()
+
 colnames(juliasim) <- c("R0", "plot")
 juliasim |> 
     ggplot(aes(x = R0, y = plot)) +

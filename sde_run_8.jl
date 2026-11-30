@@ -11,15 +11,13 @@ Xbar = sum(xbar)
 κ = 117
 
 π = 0.045
-R0 = 0.0001:((1000000 - 0.0001) / 29):1000000
-η = 1000
+R0 = 10 .^ (0:0.5:6)
+η = 10 .^ (0:0.5:6)
 
-# η = 103448.3
-# η = 310344.8
-# η = 827586.2
-
-for i in 1:30
-    collector = helper.overbins(i, Xbar, xbar, κ, π, R0, η, 42)
+for i in eachindex(R0), j in eachindex(η)
+    println("$i, $j")
+    if R0[i] / η[j] > 1.787583 continue end
+    collector = helper.overbins(Xbar, xbar, κ, π, R0[i], η[j], 42)
 
     #=
     Plots.plot(collector[:, 63], color = :black, label = false)
@@ -37,5 +35,5 @@ for i in 1:30
     # DF.writedlm("simulations/x_$i.csv", x, ',')
     # DF.writedlm("simulations/y_$i.csv", y, ',')
 
-    DF.writedlm("simulations_etaverysmall/z_$i.csv", y ./ x, ',')
+    DF.writedlm("simulations/z_$(i)_$j.csv", y ./ x, ',')
 end
