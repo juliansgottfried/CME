@@ -1,10 +1,16 @@
-include("helpgridder.jl")
-using Plots
-import DelimitedFiles as DF
+#!/usr/bin/env julia
 
-cme = "c4"
+using Distributed, SlurmClusterManager
+addprocs(SlurmManager())
 
-llik, ret = fs.main(cme, 0, 5, 0, 15, 100)
-heatmap(llik, color = :acton)
-ret
-DF.writedlm("juliafits/$cme.csv", ret, ',')
+@everywhere path = "/scratch/users/jgottf/CME"
+@everywhere include("$path/helpgridder.jl")
+@everywhere import DelimitedFiles as DF
+
+@everywhere cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
+
+pmap(eachindex(cme)) do i
+    fs.main(cme[i], 0, 5, 0, 15, 1000, path)
+end
+
+# heatmap(llik, color = :acton)

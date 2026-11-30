@@ -234,12 +234,12 @@ function likbody!(eta, R0,
     getlik1(finalmu, finalsigma, Ts)
 end
 
-function loaddata(cme)
-    df1 = DF.readdlm("juliadfs/$(cme)_1.csv", ',')
-    dfn = DF.readdlm("juliadfs/$(cme)_n.csv", ',')
-    dfnaid = DF.readdlm("juliadfs/$(cme)_naid.csv", ',')
-    dfnbin = DF.readdlm("juliadfs/$(cme)_nbin.csv", ',')
-    dfncat = DF.readdlm("juliadfs/$(cme)_ncat.csv", ',')
+function loaddata(cme, path)
+    df1 = DF.readdlm("$path/dfs/$(cme)_1.csv", ',')
+    dfn = DF.readdlm("$path/dfs/$(cme)_n.csv", ',')
+    dfnaid = DF.readdlm("$path/dfs/$(cme)_naid.csv", ',')
+    dfnbin = DF.readdlm("$path/dfs/$(cme)_nbin.csv", ',')
+    dfncat = DF.readdlm("$path/dfs/$(cme)_ncat.csv", ',')
 
     n = trunc(Int, df1[1])
     nbin = trunc(Int, df1[2])
@@ -293,8 +293,8 @@ function profile(llik, R0seq, etaseq)
         minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
 end
 
-function main(cme, R0i, R0f, etai, etaf, m)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme)
+function main(cme, R0i, R0f, etai, etaf, m, path)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, path)
 
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
@@ -313,9 +313,7 @@ function main(cme, R0i, R0f, etai, etaf, m)
         end
     end
 
-    ret = profile(llik, R0seq, etaseq)
-
-    (llik, ret)
+    DF.writedlm("$path/profiles/$cme.csv", profile(llik, R0seq, etaseq), ',')
 end
 
 end
