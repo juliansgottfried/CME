@@ -24,6 +24,8 @@ function empties(n, nbin, naid, ncat)
 
     Sigma12 = zeros(Float64, 2)'
 
+    Ycond = zeros(Float64, naid)
+
     z = zeros(Float64, n)
 
     theta = zeros(Float64, n)
@@ -33,7 +35,7 @@ function empties(n, nbin, naid, ncat)
     finalmu = zeros(Float64, ncat)
     finalsigma = zeros(Float64, ncat, ncat)
 
-    (Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+    (Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
 end
 
 function prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
@@ -118,6 +120,10 @@ function fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
     end
 end
 
+function fillYcond!(EY, SigmaXY, X, P, Ycond)
+    @. Ycond = EY + (SigmaXY[2] / SigmaXY[1]) * (X - P)
+end
+
 function fillSigma22!(SigmaXY, Sigma22)
     Sigma22[2, 2] = SigmaXY[3]
 end
@@ -129,11 +135,11 @@ function fillSigma22_i!(SigmaxYy, bin_i, Sigma22)
 end
 
 function getSigma12_i!(Sigma12, SigmaxYy, bin_i)
-    Sigma12 .= [SigmaxYy[bin_i, 3]; SigmaxYy[bin_i, 5]]'
+    Sigma12 .= [SigmaxYy[bin_i, 3] SigmaxYy[bin_i, 5]]
 end
 
-function getz(bin_i, Ey, Sigma12, Sigma22, x_i, p)
-    (Ey[bin_i] + (Sigma12 / Sigma22)[1] * (x_i - p[bin_i])) / x_i
+function getz(bin_i, Ey, Sigma12, Sigma22, x_i, p, Y_i, Ycond_i)
+    (Ey[bin_i] + (Sigma12 / Sigma22) * [x_i - p[bin_i]; Y_i - Ycond_i]) / x_i
 end
 
 function checkz!(z, i)
@@ -142,17 +148,21 @@ function checkz!(z, i)
     end
 end
 
-function fillz!(i, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
-    bin_i = bin[i]
+function grabidx(i, bin, aid)
+    (bin[i], aid[i])
+end
+
+function fillz!(i, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
+    bin_i, aid_i = grabidx(i, bin, aid)
     fillSigma22_i!(SigmaxYy, bin_i, Sigma22)
     getSigma12_i!(Sigma12, SigmaxYy, bin_i)
-    z[i] = getz(bin_i, Ey, Sigma12, Sigma22, x[i], p)
+    z[i] = getz(bin_i, Ey, Sigma12, Sigma22, x[i], p, Y[aid_i], Ycond[aid_i])
     checkz!(z, i)
 end
 
-function fillzloop!(n, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+function fillzloop!(n, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
     for i in 1:n
-        fillz!(i, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+        fillz!(i, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
     end
 end
 
@@ -196,13 +206,13 @@ function getlik1(finalmu, finalsigma, Ts)
     llik
 end
 
-function getlik2(SigmaXY)
-    D.logpdf(D.Normal(0, SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]), 0)
+function getlik2(Y, Ycond, SigmaXY)
+   sum(D.logpdf.(D.Normal.(Ycond, SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]), Y))
 end
 
 function likbody!(eta, R0,
-            n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s,
-            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+            n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
+            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
     EY = getEY(kappa, eta, R0, P, f)
     fillEy!(kappa, eta, R0, f, EY, p, Ey)
     fillAXY!(kappa, eta, R0, EY, P, AXY)
@@ -213,13 +223,15 @@ function likbody!(eta, R0,
     fillbxYy!(sxYy, bxYy)
     fillSigmaXY!(AXY, bXY, SigmaXY)
     fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    fillYcond!(EY, SigmaXY, X, P, Ycond)
     fillSigma22!(SigmaXY, Sigma22)
-    fillzloop!(n, bin, SigmaxYy, Sigma22, Sigma12, Ey, x, p, z)
+    fillzloop!(n, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
     filltheta!(phi, mu, z, theta)
     pbloop!(naid, s, ncat, theta, probs)
     fillfinalmu!(probs, finalmu)
     fillfinalsigmaloop!(naid, probs, finalsigma)
-    getlik1(finalmu, finalsigma, Ts) + getlik2(SigmaXY)
+    # getlik1(finalmu, finalsigma, Ts) + getlik2(Y, Ycond, SigmaXY)
+    getlik1(finalmu, finalsigma, Ts)
 end
 
 function loaddata(cme)
@@ -241,14 +253,17 @@ function loaddata(cme)
     x = dfn[:, 2]
     mu = dfn[:, 3]
     phi = dfn[:, 4]
+    aid = trunc.(Int, dfn[:, 5])
 
     p = dfnbin[:, 1]
 
     s = trunc.(Int, dfnaid)[:, 1]
+    Y = dfnaid[:, 2]
+    X = dfnaid[:, 3]
 
     Ts = trunc.(Int, dfncat)[:, 1]
     
-    (n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s)
+    (n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y)
 end
 
 function makeseq(R0i, R0f, etai, etaf, m)
@@ -274,18 +289,10 @@ function profile(llik, R0seq, etaseq)
         minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
 end
 
-function profile0(llik, etaseq)
-    etamaxlik = maximum.(llik[1, :])
-    etahatlik, whicheta = findmax(etamaxlik)
-    etastat = 2(etahatlik .- etamaxlik)
-    etainterval = etaseq[etastat .< 3.841459]
-    [minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
-end
-
 function main(cme, R0i, R0f, etai, etaf, m)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s = loaddata(cme)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme)
 
-    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
+    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
     R0seq, etaseq = makeseq(R0i, R0f, etai, etaf, m)
@@ -293,18 +300,20 @@ function main(cme, R0i, R0f, etai, etaf, m)
     llik = zeros(Float64, m, m)
     for i in eachindex(R0seq), j in eachindex(etaseq)
         eta = 10.0 ^ etaseq[j]
-        R0 = 10.0 ^ R0seq[i]
+        # R0 = 10.0 ^ R0seq[i]
+        R0 = R0seq[i] * eta
+        #=
         if R0 / eta > 1 / P
             llik[i, j] = -Inf
             continue
         end
+        =#
         llik[i, j] = fs.likbody!(eta, R0,
-            n, nbin, naid, ncat, kappa, P, f, Ts, bin, x, mu, phi, p, s,
-            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, z, theta, probs, finalmu, finalsigma)
+            n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
+            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
     end
 
-    # ret = profile(llik, R0seq, etaseq)
-    ret = profile0(llik, etaseq)
+    ret = profile(llik, R0seq, etaseq)
 
     (llik, ret)
 end

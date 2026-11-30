@@ -1,11 +1,11 @@
 runner <- function(scR0, leta, ncat) {
     P = dat$P
         
-    # scR0 <- 1
-    # leta <- 4.5
+    # scR0 <- 0.0001
+    # leta <- 8
     
-    # scR0 <- 1.4
-    # leta <- 10
+    # scR0 <- 1.3
+    # leta <- 5
 
     eta <- 10 ^ leta
     R0 <- scR0 * eta
@@ -88,10 +88,10 @@ runner <- function(scR0, leta, ncat) {
     }
     
     Ycondmu <- with(dat, EY + (SigmaXY[2] / SigmaXY[1]) * (dat$X - P))
-    for (i in 1:dat$naid) {
-        if (Ycondmu[i] < 1e-16) Ycondmu[i] = 1e-16
-        if (Ycondmu[i] > 1-1e-16) Ycondmu[i] = 1-1e-16
-    }
+    # for (i in 1:dat$naid) {
+    #     if (Ycondmu[i] < 1e-16) Ycondmu[i] = 1e-16
+    #     if (Ycondmu[i] > 1-1e-16) Ycondmu[i] = 1-1e-16
+    # }
     Ycondvar <- SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]
 
     Sigma22[2, 2] <- SigmaXY[3]
@@ -103,6 +103,7 @@ runner <- function(scR0, leta, ncat) {
         ycondmu = with(dat, Ey[bin[i]] + (Sigma12 %*% solve(Sigma22)) %*% c(x[i] - p[bin[i]], dat$Y[dat$aid[i]] - Ycondmu[dat$aid[i]]))
         # ycondmu = Ey[dat$bin[i]] + (Sigma12 %*% solve(Sigma22))[1] * (dat$x[i] - dat$p[dat$bin[i]])
         # ycondmu = Ey[dat$bin[i]] + (Sigmaxy[dat$bin[i], 2] / Sigmaxy[dat$bin[i], 1]) * (dat$x[i] - dat$p[dat$bin[i]])
+        # ycondmu = Ey[dat$bin[i]] + (Sigma12[1] / Sigma22[1, 1]) * (dat$x[i] - dat$p[dat$bin[i]])
         z[i] = ycondmu / dat$x[i]
         # z[i] = -matrixStats::logSumExp(c(-matrixStats::logSumExp(c(a * z[i], a * 1e-16)), -a)) / a
         if (z[i] < 1e-16) { z[i] = 1e-16
@@ -111,7 +112,7 @@ runner <- function(scR0, leta, ncat) {
 
     thetac <- rep(0, dat$n)
     thetac <- 1 - exp(dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi)))
-
+    
     # thetal <- dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi))
 
     # ret <- rep(0, dat$naid)
@@ -163,15 +164,16 @@ runner <- function(scR0, leta, ncat) {
     }
     plot(table(ret))
     
-    log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
+    list(log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
                          upper = datavec + 0.5 - pmn_mu,
-                         sigma = pmn_sigma)[[1]])
+                         sigma = pmn_sigma)[[1]]) + sum(dnorm(dat$Y, Ycondmu, Ycondvar, log = T)),
+         pmn_mu)
 }
 
-ncat <- 2
+ncat <- 10
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 
-runner(0.0000001, 9, ncat)
+runner(1.74, 6.64, ncat)
 
 testsamp1 <- floor(runif(1000, -10, 10))
 testsamp2 <- floor(runif(1000, -10, 10))
