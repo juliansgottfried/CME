@@ -304,7 +304,7 @@ function main(cme, R0i, R0f, etai, etaf, m)
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(R0seq), j in eachindex(etaseq)
         eta = 10.0 ^ etaseq[j]
-        R0 = R0seq[i] * eta
+        R0 = R0seq[i] * eta / P
         try
             llik[i, j] = fs.likbody!(eta, R0,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
