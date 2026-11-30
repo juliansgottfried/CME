@@ -105,6 +105,8 @@ create_dat <- function(cme, ncat) {
 write_csv(data.frame(unique(assoc$cme_id)), "cmes.csv", col_names = F)
 lapply(unique(assoc$cme_id), \(x) create_dat(x, 5))
 
+plot(unlist(lapply(1 - 1 / seq(from = 0.01, to = 5, length.out = 500), \(x) max(0, x))))
+
 fit_R0 <- function(cme) {
     print(which(cme == cmes))
 
