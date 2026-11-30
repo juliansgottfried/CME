@@ -9,7 +9,7 @@ addprocs(SlurmManager())
 @everywhere cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
 
 pmap(1:201) do i
-    fs.main(cme[i], 0, 5, 0, 15, 1000, path)
+    fs.main(cme[i], 0, 5, 0, 15, 200, path)
 end
 
 # heatmap(llik, color = :acton)
