@@ -373,18 +373,3 @@ profiles |> select(cme, R0) |>
     theme(text = element_text(size = 12, family = "mono"),
           axis.title = element_text(size = 16),
           axis.title.y = element_text(angle = 0, vjust = 0.5))
-
-profiles |> select(cme, leta) |> 
-    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
-    pivot_wider(id_cols = cme, names_from = quant, values_from = leta) |> 
-    mutate(fade = m / ((u - l) / 2) < 2) |> 
-    arrange(-m) |> mutate(idx = row_number()) |> 
-    ggplot(aes(x = idx, y = m, alpha = fade)) +
-    geom_point(shape = 3) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-    scale_alpha_manual(values = c(1, 0.1)) +
-    guides(alpha = "none") +
-    labs(x = "cme", y = bquote(R[0])) +
-    theme_classic() + 
-    theme(text = element_text(size = 12, family = "mono"),
-          axis.title = element_text(size = 16),
-          axis.title.y = element_text(angle = 0, vjust = 0.5))
