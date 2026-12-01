@@ -266,45 +266,36 @@ function loaddata(cme, path)
     (n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y)
 end
 
-function makeseq(R0i, R0f, etai, etaf, m)
-    dR0 = (R0f - R0i) / m
-    deta = (etaf - etai) / m
-    R0seq = R0i:dR0:R0f
-    etaseq = etai:deta:etaf
-    if length(R0seq) != m R0seq = (R0i + dR0):dR0:R0f end
-    if length(etaseq) != m etaseq = (etai + deta):deta:etaf end
-    (R0seq, etaseq)
+function makeseq(init, final, m)
+    dseq = (final - init) / m
+    seq = init:dseq:final
+    if length(seq) != m seq = (init + dseq):dseq:final end
+    seq
 end
 
-function profile(llik, R0seq, etaseq)
-    R0maxlik = maximum.(eachrow(llik))
-    etamaxlik = maximum.(eachcol(llik))
-
-    R0hatlik, whichRO = findmax(R0maxlik)
-    etahatlik, whicheta = findmax(etamaxlik)
-
-    R0stat = 2(R0hatlik .- R0maxlik)
-    etastat = 2(etahatlik .- etamaxlik)
-
-    R0interval = R0seq[R0stat .< 3.841459]
-    etainterval = etaseq[etastat .< 3.841459]
-
-    [minimum(R0interval); R0seq[whichRO]; maximum(R0interval);; 
-        minimum(etainterval); etaseq[whicheta]; maximum(etainterval)]
+function profile(llik, seq)
+    maxlik = maximum.(eachrow(llik))
+    hatlik, whichone = findmax(maxlik)
+    stat = 2(hatlik .- maxlik)
+    inter = seq[stat .< 3.841459]
+    [minimum(inter); seq[whichone]; maximum(inter)]
 end
 
-function main(cme, R0i, R0f, etai, etaf, m, path)
+function main(cme, sci, scf, logi, logf, m, path)
     n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, path)
 
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    R0seq, etaseq = makeseq(R0i, R0f, etai, etaf, m)
+    scseq = makeseq(sci, scf, m)
+    logseq = makeseq(logi, logf, m)
 
     llik = ones(Float64, m, m) .* -Inf
-    for i in eachindex(R0seq), j in eachindex(etaseq)
-        eta = 10.0 ^ etaseq[j]
-        R0 = R0seq[i] * eta / P
+    for i in eachindex(scseq), j in eachindex(logseq)
+        # eta = 10.0 ^ logseq[j]
+        # R0 = scseq[i] * eta / P
+        R0 = 10.0 ^ logseq[j]
+        eta = R0 * P / scseq[i]
         try
             llik[i, j] = fs.likbody!(eta, R0,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
@@ -313,7 +304,8 @@ function main(cme, R0i, R0f, etai, etaf, m, path)
         end
     end
 
-    DF.writedlm("$path/profiles/$cme.csv", profile(llik, R0seq, etaseq), ',')
+    profiles = [profile(llik, scseq) profile(llik, logseq)]
+    DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
 end
 
 end

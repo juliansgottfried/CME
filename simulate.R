@@ -360,13 +360,29 @@ colnames(profiles)[1:2] <- c("R0", "leta")
 p1 <- profiles |> select(cme, R0) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
-    mutate(fade = m / ((u - l) / 2) < 4) |> 
+    mutate(fade = l == min(l)) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
     ggplot(aes(x = idx, y = m, color = fade)) +
     geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-    scale_color_manual(values = c("#4f4141", "#fadceb"), name = "", labels = c("confident", "less so")) +
+    scale_color_manual(values = c("#4f4141", "#fadceb"), name = "95% CI\ncovers 0?", labels = c("no", "yes")) +
     labs(x = "cme, rank-ordered", y = bquote(R[0])) +
     ggtitle("a. Parameter estimation")
+
+profiles |> select(cme, R0, leta) |> 
+    mutate(lR0 = log10(10 ^ leta * R0)) |> 
+    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
+    mutate(min = min(R0)) |> group_by(cme) |>
+    mutate(rid = sum(quant == "l" & R0 == min)) |>
+    ungroup() |> 
+    # filter(rid == 1) |>
+    select(cme, lR0, quant, rid) |> 
+    pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = lR0) |> 
+    arrange(-m) |> mutate(idx = row_number()) |> 
+    ggplot(aes(x = idx, y = m)) +
+    geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
+    labs(x = "cme, rank-ordered", y = bquote(log[10]~eta)) +
+    ggtitle("a. Parameter estimation") +
+    theme_classic()
 
 c4R0 <- profiles[profiles$cme == "c4", 1][2]
 c4leta <- profiles[profiles$cme == "c4", 2][2]
@@ -384,7 +400,7 @@ p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |>
              position = position_dodge(width = 0.5, reverse = T)) +
     scale_fill_manual(values = c("#f2e2aa", "#8fc3d9"), 
                       labels = c("expected", "actual"), 
-                      name = "", guide = guide_legend(reverse = TRUE)) +
+                      name = "source", guide = guide_legend(reverse = TRUE)) +
     # scale_alpha_manual(values = c(0.4, 1)) +
     # guides(alpha = "none") +
     labs(x = "# infected bins", y = "subject\ncount") +
