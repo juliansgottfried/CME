@@ -1,14 +1,8 @@
 runner <- function(scR0, leta, ncat) {
     P = dat$P
-        
-    # scR0 <- 0.0001
-    # leta <- 8
     
-    # scR0 <- 1.3
-    # leta <- 5
-
     eta <- 10 ^ leta
-    R0 <- scR0 * eta
+    R0 <- scR0 * eta / P
     
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
@@ -156,24 +150,26 @@ runner <- function(scR0, leta, ncat) {
     
     # BayesRTMB::log_sum_exp(ret) - log(length(ret))
     
-    ret <- rep(0, dat$naid)
-    pos = 1
-    for (i in 1:dat$naid) {
-        ret[i] = poisbinom::rpoisbinom(1, thetac[pos:(pos + dat$s[i] - 1)])
-        pos = pos + dat$s[i]
-    }
-    plot(table(ret))
-    
-    list(log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
-                         upper = datavec + 0.5 - pmn_mu,
-                         sigma = pmn_sigma)[[1]]) + sum(dnorm(dat$Y, Ycondmu, Ycondvar, log = T)),
-         pmn_mu)
+    # ret <- rep(0, dat$naid)
+    # pos = 1
+    # for (i in 1:dat$naid) {
+    #     ret[i] = poisbinom::rpoisbinom(1, thetac[pos:(pos + dat$s[i] - 1)])
+    #     pos = pos + dat$s[i]
+    # }
+    # plot(table(ret))
+    # 
+    # list(log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
+    #                      upper = datavec + 0.5 - pmn_mu,
+    #                      sigma = pmn_sigma)[[1]]) + sum(dnorm(dat$Y, Ycondmu, Ycondvar, log = T)),
+    #      pmn_mu)
+    pmn_mu
 }
 
-ncat <- 5
+ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 
-runner(1.738, 6.68, ncat)
+plot(datavec)
+plot(runner(c4R0, c4leta, ncat))
 
 testsamp1 <- floor(runif(1000, -10, 10))
 testsamp2 <- floor(runif(1000, -10, 10))
@@ -362,14 +358,27 @@ colnames(profiles)[1:2] <- c("R0", "leta")
 profiles |> select(cme, R0) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
-    mutate(fade = m / ((u - l) / 2) < 2) |> 
+    mutate(fade = m / ((u - l) / 2) < 4) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
     ggplot(aes(x = idx, y = m, alpha = fade)) +
     geom_point(shape = 3) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-    scale_alpha_manual(values = c(1, 0.1)) +
-    guides(alpha = "none") +
-    labs(x = "cme", y = bquote(R[0])) +
+    scale_alpha_manual(values = c(1, 0.2), name = "", labels = c("confident", "less so")) +
+    # guides(alpha = "none") +
+    labs(x = "cme, rank-ordered", y = bquote(R[0])) +
     theme_classic() + 
     theme(text = element_text(size = 12, family = "mono"),
-          axis.title = element_text(size = 16),
+          axis.title = element_text(size = 15),
           axis.title.y = element_text(angle = 0, vjust = 0.5))
+
+c4R0 <- profiles[profiles$cme == "c4", 1][2]
+c4leta <- profiles[profiles$cme == "c4", 2][2]
+
+datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
+simvec <- runner(c4R0, c4leta, ncat)
+
+data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
+    pivot_longer(-bin) |> 
+    ggplot(aes(x = bin, y = value, fill = name)) +
+    geom_col(width = 1, position = position_dodge(width = 0.5)) +
+    scale_fill_manual(values = c("blue", "black")) +
+    theme_classic() 
