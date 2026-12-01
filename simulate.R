@@ -362,12 +362,11 @@ p1 <- profiles |> select(cme, R0) |>
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
     mutate(fade = m / ((u - l) / 2) < 4) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
-    ggplot(aes(x = idx, y = m, alpha = fade)) +
-    geom_point(shape = 3) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-    scale_alpha_manual(values = c(1, 0.2), name = "", labels = c("confident", "less so")) +
-    # guides(alpha = "none") +
+    ggplot(aes(x = idx, y = m, color = fade)) +
+    geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
+    scale_color_manual(values = c("#4f4141", "#fadceb"), name = "", labels = c("confident", "less so")) +
     labs(x = "cme, rank-ordered", y = bquote(R[0])) +
-    ggtitle("parameter estimation")
+    ggtitle("a. Parameter estimation")
 
 c4R0 <- profiles[profiles$cme == "c4", 1][2]
 c4leta <- profiles[profiles$cme == "c4", 2][2]
@@ -378,19 +377,24 @@ simvec <- runner(c4R0, c4leta, ncat)
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
     arrange(-as.numeric(name)) |> 
-    ggplot(aes(x = bin, y = value, fill = name)) +
-    geom_col(width = 1, color = "black",linewidth = 0.2,
+    ggplot(aes(x = bin, y = value, 
+               # alpha = bin < 5, 
+               fill = name)) +
+    geom_col(width = 1, color = "black",linewidth = 0.15,
              position = position_dodge(width = 0.5, reverse = T)) +
     scale_fill_manual(values = c("#f2e2aa", "#8fc3d9"), 
                       labels = c("expected", "actual"), 
                       name = "", guide = guide_legend(reverse = TRUE)) +
-    guides() +
-    labs(x = "# infected bins", y = "count") +
-    ggtitle("example fit: c4")
+    # scale_alpha_manual(values = c(0.4, 1)) +
+    # guides(alpha = "none") +
+    labs(x = "# infected bins", y = "subject\ncount") +
+    ggtitle("b. Example fit: c4")
 
 p1 / p2 &
     theme_classic() &
-    theme(text = element_text(size = 12, family = "mono"),
-          axis.title = element_text(size = 13, family = "mono"),
+    theme(legend.text = element_text(size = 11, family = "mono"),
+          text = element_text(size = 12, family = "mono"),
           title = element_text(size = 14, family = "mono"),
-          axis.title.y = element_text(angle = 0, vjust = 0.5))
+          axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
+          axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
+          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
