@@ -11,7 +11,7 @@ addprocs(SlurmManager())
 # 1:201
 # 202:402
 # 403:603
-pmap(202:402) do i
+pmap(403:603) do i
     fs.main(cme[i], 0, 1, 0, 14, 500, path)
 end
 # heatmap(llik, color = :acton)

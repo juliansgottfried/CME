@@ -1,3 +1,5 @@
+library(patchwork)
+
 runner <- function(scR0, leta, ncat) {
     P = dat$P
     
@@ -355,7 +357,7 @@ for (i in 1:length(profilefiles)) {
 }
 profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 3))
 colnames(profiles)[1:2] <- c("R0", "leta")
-profiles |> select(cme, R0) |> 
+p1 <- profiles |> select(cme, R0) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
     mutate(fade = m / ((u - l) / 2) < 4) |> 
@@ -365,10 +367,7 @@ profiles |> select(cme, R0) |>
     scale_alpha_manual(values = c(1, 0.2), name = "", labels = c("confident", "less so")) +
     # guides(alpha = "none") +
     labs(x = "cme, rank-ordered", y = bquote(R[0])) +
-    theme_classic() + 
-    theme(text = element_text(size = 12, family = "mono"),
-          axis.title = element_text(size = 15),
-          axis.title.y = element_text(angle = 0, vjust = 0.5))
+    ggtitle("parameter estimation")
 
 c4R0 <- profiles[profiles$cme == "c4", 1][2]
 c4leta <- profiles[profiles$cme == "c4", 2][2]
@@ -376,9 +375,22 @@ c4leta <- profiles[profiles$cme == "c4", 2][2]
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4R0, c4leta, ncat)
 
-data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
-    pivot_longer(-bin) |> 
+p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
+    pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
+    arrange(-as.numeric(name)) |> 
     ggplot(aes(x = bin, y = value, fill = name)) +
-    geom_col(width = 1, position = position_dodge(width = 0.5)) +
-    scale_fill_manual(values = c("blue", "black")) +
-    theme_classic() 
+    geom_col(width = 1, color = "black",linewidth = 0.2,
+             position = position_dodge(width = 0.5, reverse = T)) +
+    scale_fill_manual(values = c("#f2e2aa", "#8fc3d9"), 
+                      labels = c("expected", "actual"), 
+                      name = "", guide = guide_legend(reverse = TRUE)) +
+    guides() +
+    labs(x = "# infected bins", y = "count") +
+    ggtitle("example fit: c4")
+
+p1 / p2 &
+    theme_classic() &
+    theme(text = element_text(size = 12, family = "mono"),
+          axis.title = element_text(size = 13, family = "mono"),
+          title = element_text(size = 14, family = "mono"),
+          axis.title.y = element_text(angle = 0, vjust = 0.5))
