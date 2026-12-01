@@ -292,10 +292,10 @@ function main(cme, sci, scf, logi, logf, m, path)
 
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(scseq), j in eachindex(logseq)
-        # eta = 10.0 ^ logseq[j]
-        # R0 = scseq[i] * eta / P
-        R0 = 10.0 ^ logseq[j]
-        eta = R0 * P / scseq[i]
+        eta = 10.0 ^ logseq[j]
+        R0 = scseq[i] * eta / P
+        # R0 = 10.0 ^ logseq[j]
+        # eta = R0 * P / scseq[i]
         try
             llik[i, j] = fs.likbody!(eta, R0,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
