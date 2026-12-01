@@ -369,14 +369,13 @@ p1 <- profiles |> select(cme, R0) |>
     ggtitle("a. Parameter estimation")
 
 profiles |> select(cme, R0, leta) |> 
-    mutate(lR0 = log10(10 ^ leta * R0)) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     mutate(min = min(R0)) |> group_by(cme) |>
     mutate(rid = sum(quant == "l" & R0 == min)) |>
     ungroup() |> 
     # filter(rid == 1) |>
-    select(cme, lR0, quant, rid) |> 
-    pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = lR0) |> 
+    select(cme, leta, quant, rid) |> 
+    pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = leta) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
     ggplot(aes(x = idx, y = m)) +
     geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
