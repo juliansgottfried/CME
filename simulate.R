@@ -349,3 +349,42 @@ plot(realtab / sum(realtab))
 
 checkfit <- as.numeric(gather |> filter(cme == fittedcmes[testcme], stat == "mean") |> select(scR0, leta))
 runner(checkfit[1], checkfit[2], dat$P)
+
+
+
+profilefiles <- list.files("profiles", full.names = T)
+profiles <- matrix(0, nrow = length(profilefiles) * 3, ncol = 2)
+for (i in 1:length(profilefiles)) {
+    profiles[3 * (i - 1) + (1:3), ] <- as.matrix(read.csv(profilefiles[i], header = F))
+}
+profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 3))
+colnames(profiles)[1:2] <- c("R0", "leta")
+profiles |> select(cme, R0) |> 
+    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
+    pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
+    mutate(fade = m / ((u - l) / 2) < 2) |> 
+    arrange(-m) |> mutate(idx = row_number()) |> 
+    ggplot(aes(x = idx, y = m, alpha = fade)) +
+    geom_point(shape = 3) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
+    scale_alpha_manual(values = c(1, 0.1)) +
+    guides(alpha = "none") +
+    labs(x = "cme", y = bquote(R[0])) +
+    theme_classic() + 
+    theme(text = element_text(size = 12, family = "mono"),
+          axis.title = element_text(size = 16),
+          axis.title.y = element_text(angle = 0, vjust = 0.5))
+
+profiles |> select(cme, leta) |> 
+    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
+    pivot_wider(id_cols = cme, names_from = quant, values_from = leta) |> 
+    mutate(fade = m / ((u - l) / 2) < 2) |> 
+    arrange(-m) |> mutate(idx = row_number()) |> 
+    ggplot(aes(x = idx, y = m, alpha = fade)) +
+    geom_point(shape = 3) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
+    scale_alpha_manual(values = c(1, 0.1)) +
+    guides(alpha = "none") +
+    labs(x = "cme", y = bquote(R[0])) +
+    theme_classic() + 
+    theme(text = element_text(size = 12, family = "mono"),
+          axis.title = element_text(size = 16),
+          axis.title.y = element_text(angle = 0, vjust = 0.5))

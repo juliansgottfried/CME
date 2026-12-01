@@ -105,7 +105,12 @@ create_dat <- function(cme, ncat) {
 write_csv(data.frame(unique(assoc$cme_id)), "cmes.csv", col_names = F)
 lapply(unique(assoc$cme_id), \(x) create_dat(x, 5))
 
-plot(unlist(lapply(1 - 1 / seq(from = 0.01, to = 5, length.out = 500), \(x) max(0, x))))
+data.frame(R0 = seq(from = 0.01, to = 5, length.out = 500),
+           y = unlist(lapply(1 - 1 / seq(from = 0.01, to = 5, length.out = 500), \(x) max(0, x)))) |> 
+    ggplot(aes(y = R0, x = 1, fill = y)) +
+    geom_tile() +
+    scale_fill_gradient(limits = c(0, 1), low = "white", high = "black") +
+    theme_classic()
 
 fit_R0 <- function(cme) {
     print(which(cme == cmes))
