@@ -1,4 +1,5 @@
 library(patchwork)
+library(ggtext)
 
 runner <- function(rawR0, raweta, ncat) {
     P = dat$P
@@ -378,21 +379,22 @@ p1 <- profiles |>
     # mutate(fade = u - l < 1) |> 
     filter(!is.na(m)) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
+    arrange(as.numeric(cme == "c4")) |> 
     ggplot(aes(x = idx, y = m, 
                # color = cme %in% keepcme
                # color = fade
                )) +
-    geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.2, color = "#edb2d0") +
-    geom_point(shape = 10, size = 2, stroke = 0.2, alpha = 1, color = "black") + 
-    # scale_color_manual(values = c("#fcd4e8", "#4f4141"), 
-    #                    # name = "95% CI\ncovers 0?", 
-    #                    name = bquote(R[0]~"identified?"), 
-    #                    labels = c("no", "yes")) +
+    geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.2, color = "#eba7c9") +
+    geom_point(shape = 10, size = 2,
+               aes(color = cme == "c4", stroke = cme == "c4")) + 
+    scale_color_manual(values = c("black", "#e83600")) +
+    scale_discrete_manual(aesthetics = "stroke", values = c(0.2, 1)) +
+    guides(color = "none", stroke = "none") +
     xlab("cme, rank-ordered") +
     # ylab(bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
     ylab(bquote(log~frac(beta,delta))) +
-    ggtitle("a. Estimating transmission")
-    # theme_classic() &
+    ggtitle("a. Estimating HGT")
+    # theme_classic() +
     # theme(legend.text = element_text(size = 11, family = "mono"),
     #       text = element_text(size = 12, family = "mono"),
     #       title = element_text(size = 14, family = "mono"),
@@ -404,8 +406,11 @@ c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 4][2]
 
 c4bd <- exp(profiles$m[profiles$cme == "c4"])
+c4eta <- c4bd / 0.9999
+
 c4bd <- 8.279984093491898e-8 * Ps$P[Ps$cme == "c4"]
-c4eta <- 4.7620620382480875e-8
+c4bd <- 4.13994e-8
+c4eta <- 4.25623e-8
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4bd, c4eta, ncat)
@@ -418,13 +423,13 @@ p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |>
                fill = name)) +
     geom_col(width = 1, color = "black",linewidth = 0.15,
              position = position_dodge(width = 0.5, reverse = T)) +
-    scale_fill_manual(values = c("#f2e2aa", "#8fc3d9"), 
+    scale_fill_manual(values = c("#f7e9b7", "#86c3d9"), 
                       labels = c("expected", "actual"), 
                       name = "", guide = guide_legend(reverse = TRUE)) +
     # scale_alpha_manual(values = c(0.4, 1)) +
     # guides(alpha = "none") +
     labs(x = "# infected bins", y = "subject\ncount") +
-    ggtitle("b. Example fit: c4")
+    ggtitle("b. Example fit: <span style='color:#e83600;'>**c4**</span>")
 
 p1 / p2 &
     theme_classic() &
@@ -433,5 +438,5 @@ p1 / p2 &
           title = element_text(size = 14, family = "mono"),
           axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
           axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
-          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
-          
+          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
+          plot.title = element_markdown())

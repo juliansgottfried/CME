@@ -11,13 +11,12 @@ addprocs(SlurmManager())
 # 1:201
 # 202:402
 # 403:603
-pmap(403:603) do i
+pmap(1:201) do i
     fs.main(cme[i], 500, path)
 end
 # heatmap(llik, color = :acton)
 
-
-
+#=
 path = "."
 include("$path/helpgridder.jl")
 import DelimitedFiles as DF
@@ -27,3 +26,4 @@ for i in eachindex(cme)
     println(i)
     fs.main2(cme[i], 500, path)
 end
+=#

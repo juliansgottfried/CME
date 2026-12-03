@@ -291,26 +291,25 @@ function main(cme, m, path)
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    R0seq = 1 .- exp.(-makeseq(0, 30, m))
-    T0seq = 1 .- exp.(-makeseq(0, 30, m))
-    bdmat = [(T0seq[j] / (1 - T0seq[j])) * (1 - R0seq[i]) / P for i in eachindex(R0seq), j in eachindex(T0seq)]
-    etamat = [(1 - R0seq[i]) / (1 - T0seq[j]) for i in eachindex(R0seq), j in eachindex(T0seq)]
+    T0seq = log.(1 .- exp.(-makeseq(0, 5, m)))
+    Pbdseq = makeseq(-25, 0, m)
+    etamat = [Pbdseq[j] - T0seq[i] for i in eachindex(T0seq), j in eachindex(Pbdseq)]
 
     llik = ones(Float64, m, m) .* -Inf
-    for i in eachindex(R0seq), j in eachindex(T0seq)
-        if bdmat[i, j] < 0 || etamat[i, j] < 0 || etamat[i, j] > 1
+    for i in eachindex(T0seq), j in eachindex(Pbdseq)
+        if etamat[i, j] > 0
             llik[i, j] = -Inf
             continue
         end
         try
-            llik[i, j] = likbody!(1.0e14etamat[i, j], 1.0e14bdmat[i, j],
+            llik[i, j] = likbody!(1.0e14exp(etamat[i, j]), 1.0e14exp(Pbdseq[j]) / P,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
                 Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
         catch
         end
     end
 
-    profiles = [profile(llik, R0seq, 1) profile(llik, T0seq, 2) profile(llik, bdmat, 0) profile(llik, etamat, 0)]
+    profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
 end
 
