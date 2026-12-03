@@ -282,7 +282,7 @@ function profile(llik, seq, margin)
     stat = 2(hatlik .- maxlik)
     inter = seq[stat .< 3.841459]
     if size(inter)[1] == 0 return [NaN; NaN; NaN] end
-    [minimum(inter); seq[whichone]; maximum(inter)]
+    [minimum(inter); seq[whichone]; maximum(inter); minimum(seq)]
 end
 
 function main(cme, m, path)
@@ -291,26 +291,26 @@ function main(cme, m, path)
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    etaseq = makeseq(0, 1, m)
-    R0seq = makeseq(0, 1, m)
-    bdmat = [(R0seq[i] - 1 + etaseq[j]) / P for i in eachindex(R0seq), j in eachindex(etaseq)]
-    bdmat[bdmat .< 0] .= 0
+    R0seq = 1 .- exp.(-fs.makeseq(0, 30, m))
+    T0seq = 1 .- exp.(-fs.makeseq(0, 30, m))
+    bdmat = [(T0seq[j] / (1 - T0seq[j])) * (1 - R0seq[i]) / P for i in eachindex(R0seq), j in eachindex(T0seq)]
+    etamat = [(1 - R0seq[i]) / (1 - T0seq[j]) for i in eachindex(R0seq), j in eachindex(T0seq)]
 
     llik = ones(Float64, m, m) .* -Inf
-    for i in eachindex(R0seq), j in eachindex(etaseq)
-        if bdmat[i, j] == 0
+    for i in eachindex(R0seq), j in eachindex(T0seq)
+        if bdmat[i, j] < 0 || etamat[i, j] < 0 || etamat[i, j] > 1
             llik[i, j] = -Inf
             continue
         end
         try
-            llik[i, j] = fs.likbody!(1.0e14etaseq[j], 1.0e14bdmat[i, j],
+            llik[i, j] = fs.likbody!(1.0e14etamat[i, j], 1.0e14bdmat[i, j],
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
                 Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
         catch
         end
     end
 
-    profiles = [profile(llik, R0seq, 1) profile(llik, etaseq, 2) profile(llik, bdmat, 0)]
+    profiles = [profile(llik, R0seq, 1) profile(llik, T0seq, 2) profile(llik, bdmat, 0) profile(llik, etamat, 0)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
 end
 

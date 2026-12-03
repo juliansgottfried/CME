@@ -102,7 +102,7 @@ create_dat <- function(cme, ncat) {
     
     lister
 }
-dat <- create_dat("c4", 24)
+dat <- create_dat("c4", 5)
 
 write_csv(data.frame(unique(assoc$cme_id)), "cmes.csv", col_names = F)
 lapply(unique(assoc$cme_id), \(x) create_dat(x, 5))

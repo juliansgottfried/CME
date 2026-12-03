@@ -3,9 +3,9 @@ library(patchwork)
 runner <- function(rawR0, raweta, ncat) {
     P = dat$P
     
-    eta <- 1e14 * raweta
-    R0 <- 1e14 * rawR0
-    
+    R0 = 1e14 * rawR0
+    eta = 1e14 * raweta
+
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
     # Axy <- matrix(0, nrow = 3, ncol = 3)
@@ -357,7 +357,7 @@ for (i in 1:length(profilefiles)) {
 }
 profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 3))
 colnames(profiles)[1:3] <- c("R0", "eta", "bd")
-p1 <- profiles |> select(cme, R0) |> 
+p1 <- profiles |> select(cme, R0, eta, bd) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
     mutate(fade = l == 1 / 500) |> 
@@ -372,7 +372,14 @@ c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 2][2]
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
-simvec <- runner(c4bd, c4eta, ncat)
+simvec <- runner(1, 0.000001, ncat)
+
+0.972 / 0.55
+
+oldeta <- 1e-14 * 10 ^ 6.692
+oldR0 <- 0.972
+
+simvec <- runner((oldR0 / 0.55) * oldeta, oldeta, ncat)
 
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
