@@ -411,6 +411,7 @@ c4eta <- c4bd / 0.9999
 c4bd <- 8.279984093491898e-8 * Ps$P[Ps$cme == "c4"]
 c4bd <- 4.13994e-8
 c4eta <- 4.25623e-8
+c4eta <- 4.13994e-8
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4bd, c4eta, ncat)
