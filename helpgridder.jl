@@ -285,34 +285,32 @@ function profile(llik, seq, margin)
     [minimum(inter); seq[whichone]; maximum(inter)]
 end
 
-function main(cme, R0i, R0f, logKetai, logKetaf, m, path)
+function main(cme, m, path)
     n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, path)
 
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    R0seq = 1 .- 10 .^ (-makeseq(R0i, R0f, m))
-    logKetaseq = makeseq(logKetai, logKetaf, m)
+    etaseq = makeseq(0, 1, m)
+    R0seq = makeseq(0, 1, m)
+    bdmat = [(R0seq[i] - 1 + etaseq[j]) / P for i in eachindex(R0seq), j in eachindex(etaseq)]
+    bdmat[bdmat .< 0] .= 0
 
     llik = ones(Float64, m, m) .* -Inf
-    for i in eachindex(R0seq), j in eachindex(logKetaseq)
-        Keta = 10 ^ logKetaseq[j]
-        Kbd = 1.0e14(R0seq[i] - 1 + 1.0e-14Keta) / P
-        if Kbd < 0
+    for i in eachindex(R0seq), j in eachindex(etaseq)
+        if bdmat[i, j] == 0
             llik[i, j] = -Inf
             continue
         end
         try
-            llik[i, j] = fs.likbody!(Keta, Kbd,
+            llik[i, j] = fs.likbody!(1.0e14etaseq[j], 1.0e14bdmat[i, j],
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
                 Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
         catch
         end
     end
 
-    bdmat = [(R0seq[i] - 1 + 1.0e-14 * 10 ^ logKetaseq[j]) / P for i in eachindex(R0seq), j in eachindex(logKetaseq)]
-
-    profiles = [profile(llik, R0seq, 1) profile(llik, logKetaseq, 2) profile(llik, bdmat, 0)]
+    profiles = [profile(llik, R0seq, 1) profile(llik, etaseq, 2) profile(llik, bdmat, 0)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
 end
 
