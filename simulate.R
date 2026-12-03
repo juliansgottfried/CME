@@ -368,20 +368,20 @@ p1 <- profiles |> select(cme, R0) |>
     labs(x = "cme, rank-ordered", y = bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
     ggtitle("a. Parameter estimation")
 
-# profiles |> select(cme, R0, leta) |> 
-#     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
-#     mutate(min = min(R0)) |> group_by(cme) |>
-#     mutate(rid = sum(quant == "l" & R0 == min)) |>
-#     ungroup() |> 
-#     # filter(rid == 1) |>
-#     select(cme, leta, quant, rid) |> 
-#     pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = leta) |> 
-#     arrange(-m) |> mutate(idx = row_number()) |> 
-#     ggplot(aes(x = idx, y = m)) +
-#     geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-#     labs(x = "cme, rank-ordered", y = bquote(log[10]~eta)) +
-#     ggtitle("a. Parameter estimation") +
-#     theme_classic()
+profiles |> select(cme, R0, leta) |>
+    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |>
+    mutate(min = min(R0)) |> group_by(cme) |>
+    mutate(rid = sum(quant == "l" & R0 == min)) |>
+    ungroup() |>
+    # filter(rid == 1) |>
+    select(cme, leta, quant, rid) |>
+    pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = leta) |>
+    arrange(-m) |> mutate(idx = row_number()) |>
+    ggplot(aes(x = idx, y = m)) +
+    geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
+    labs(x = "cme, rank-ordered", y = bquote(log[10]~eta)) +
+    ggtitle("a. Parameter estimation") +
+    theme_classic()
 
 c4R0 <- profiles[profiles$cme == "c4", 1][2]
 c4leta <- profiles[profiles$cme == "c4", 2][2]
