@@ -351,16 +351,16 @@ runner(checkfit[1], checkfit[2], dat$P)
 
 
 profilefiles <- list.files("profiles", full.names = T)
-profiles <- matrix(0, nrow = length(profilefiles) * 3, ncol = 2)
+profiles <- matrix(0, nrow = length(profilefiles) * 3, ncol = 3)
 for (i in 1:length(profilefiles)) {
     profiles[3 * (i - 1) + (1:3), ] <- as.matrix(read.csv(profilefiles[i], header = F))
 }
 profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 3))
-colnames(profiles)[1:2] <- c("R0", "leta")
+colnames(profiles)[1:3] <- c("R0", "eta", "bd")
 p1 <- profiles |> select(cme, R0) |> 
     mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |> 
     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
-    mutate(fade = l == min(l)) |> 
+    mutate(fade = l == 1 / 500) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
     ggplot(aes(x = idx, y = m, color = fade)) +
     geom_point(shape = 1) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.15) +
@@ -368,23 +368,8 @@ p1 <- profiles |> select(cme, R0) |>
     labs(x = "cme, rank-ordered", y = bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
     ggtitle("a. Parameter estimation")
 
-profiles |> select(cme, R0, leta) |>
-    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |>
-    mutate(min = min(R0)) |> group_by(cme) |>
-    mutate(rid = sum(quant == "l" & R0 == min)) |>
-    ungroup() |>
-    # filter(rid == 1) |>
-    select(cme, leta, quant, rid) |>
-    pivot_wider(id_cols = c(cme, rid), names_from = quant, values_from = leta) |>
-    arrange(-m) |> mutate(idx = row_number()) |>
-    ggplot(aes(x = idx, y = m)) +
-    geom_point(shape = 15) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.1) +
-    labs(x = "cme, rank-ordered", y = bquote(log[10]~eta)) +
-    ggtitle("a. Parameter estimation") +
-    theme_classic()
-
 c4R0 <- profiles[profiles$cme == "c4", 1][2]
-c4leta <- profiles[profiles$cme == "c4", 2][2]
+c4eta <- profiles[profiles$cme == "c4", 2][2]
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4R0, c4leta, ncat)
