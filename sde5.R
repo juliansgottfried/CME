@@ -264,5 +264,17 @@ checkP <- function(cme) {
     sum(colMeans(abundance[, colnames(abundance) %in% bins]))
 
 }
-ret <- lapply(cmes[order(as.numeric(str_remove(cmes, "c")))][1:10], checkP)
-range(1 / unlist(ret))
+ret <- lapply(cmes[order(as.numeric(str_remove(cmes, "c")))], checkP)
+Ps <- data.frame(cme = cmes[order(as.numeric(str_remove(cmes, "c")))], P = unlist(ret))
+
+R0seq = 1 - exp(-seq(from = 0, to = 30, length.out = 500))
+T0seq = 1 - exp(-seq(from = 0, to = 30, length.out = 500))
+idx = 600
+maxval = 0
+for (i in 1:500) {
+    for (j in 1:500) {
+        val <- (T0seq[j] / (1 - T0seq[j])) * (1 - R0seq[i]) / ret[[idx]]
+        if (val > maxval) maxval <- val
+    }
+}
+log(maxval)

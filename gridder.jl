@@ -15,3 +15,15 @@ pmap(403:603) do i
     fs.main(cme[i], 500, path)
 end
 # heatmap(llik, color = :acton)
+
+
+
+path = "."
+include("$path/helpgridder.jl")
+import DelimitedFiles as DF
+cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
+
+for i in eachindex(cme)
+    println(i)
+    fs.main2(cme[i], 500, path)
+end

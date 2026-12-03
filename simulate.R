@@ -3,7 +3,7 @@ library(patchwork)
 runner <- function(rawR0, raweta, ncat) {
     P = dat$P
     
-    R0 = 1e14 * rawR0
+    R0 = 1e14 * rawR0 / P
     eta = 1e14 * raweta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
@@ -351,25 +351,61 @@ runner(checkfit[1], checkfit[2], dat$P)
 
 
 profilefiles <- list.files("profiles", full.names = T)
-profiles <- matrix(0, nrow = length(profilefiles) * 4, ncol = 4)
+profiles <- matrix(0, nrow = length(profilefiles) * 1, ncol = 3)
 for (i in 1:length(profilefiles)) {
-    profiles[4 * (i - 1) + (1:4), ] <- as.matrix(read.csv(profilefiles[i], header = F))
+    readin <- as.matrix(read.csv(profilefiles[i], header = F))
+    if (is.nan(readin[1, 1])) readin <- matrix(NA, nrow = 1, ncol = 3)
+    profiles[1 * (i - 1) + (1:1), ] <- readin
 }
-profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 3))
-colnames(profiles)[1:4] <- c("R0", "T0", "bd", "eta")
-p1 <- profiles |> select(cme, R0, T0, bd, eta) |> 
-    mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
-    pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
-    mutate(fade = l == min) |> 
+profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 1))
+# colnames(profiles)[1:4] <- c("R0", "T0", "bd", "eta")
+colnames(profiles)[1:3] <- c("l", "m", "u")
+
+# keepcme <- profiles |> select(cme, R0, T0, bd, eta) |> 
+#     mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
+#     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
+#     filter(l > min) |> 
+#     pull(cme)
+
+p1 <- profiles |> 
+    left_join(Ps, by = "cme") |> 
+    mutate(l = l - log(P),
+           m = m - log(P),
+           u = u - log(P)) |> 
+    # select(cme, R0, T0, bd, eta) |> 
+    # mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
+    # pivot_wider(id_cols = cme, names_from = quant, values_from = bd) |> 
+    # mutate(fade = u - l < 1) |> 
+    filter(!is.na(m)) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
-    ggplot(aes(x = idx, y = m, color = fade)) +
-    geom_point(shape = 1) + geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.15) +
-    scale_color_manual(values = c("#4f4141", "#fcd4e8"), name = "95% CI\ncovers 0?", labels = c("no", "yes")) +
-    labs(x = "cme, rank-ordered", y = bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
-    ggtitle("a. Parameter estimation")
+    ggplot(aes(x = idx, y = m, 
+               # color = cme %in% keepcme
+               # color = fade
+               )) +
+    geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.2, color = "#edb2d0") +
+    geom_point(shape = 10, size = 2, stroke = 0.2, alpha = 1, color = "black") + 
+    # scale_color_manual(values = c("#fcd4e8", "#4f4141"), 
+    #                    # name = "95% CI\ncovers 0?", 
+    #                    name = bquote(R[0]~"identified?"), 
+    #                    labels = c("no", "yes")) +
+    xlab("cme, rank-ordered") +
+    # ylab(bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
+    ylab(bquote(log~frac(beta,delta))) +
+    ggtitle("a. Estimating transmission")
+    # theme_classic() &
+    # theme(legend.text = element_text(size = 11, family = "mono"),
+    #       text = element_text(size = 12, family = "mono"),
+    #       title = element_text(size = 14, family = "mono"),
+    #       axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
+    #       axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
+    #       plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
 
 c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 4][2]
+
+c4bd <- exp(profiles$m[profiles$cme == "c4"])
+c4bd <- 8.279984093491898e-8 * Ps$P[Ps$cme == "c4"]
+c4eta <- 4.7620620382480875e-8
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4bd, c4eta, ncat)
@@ -384,7 +420,7 @@ p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |>
              position = position_dodge(width = 0.5, reverse = T)) +
     scale_fill_manual(values = c("#f2e2aa", "#8fc3d9"), 
                       labels = c("expected", "actual"), 
-                      name = "source", guide = guide_legend(reverse = TRUE)) +
+                      name = "", guide = guide_legend(reverse = TRUE)) +
     # scale_alpha_manual(values = c(0.4, 1)) +
     # guides(alpha = "none") +
     labs(x = "# infected bins", y = "subject\ncount") +
@@ -398,3 +434,4 @@ p1 / p2 &
           axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
           axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
+          
