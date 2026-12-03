@@ -375,7 +375,7 @@ p1 <- profiles |>
     arrange(as.numeric(grp)) |> 
     ggplot(aes(x = idx, y = m, color = grp)) +
     geom_linerange(aes(ymin = l, ymax = u, linewidth = grp)) +
-    scale_color_manual(values = c("#d9d9d9", "#eba7c9", "#e83600")) +
+    scale_color_manual(values = c("#d9d9d9", "#fcaed5", "#e83600")) +
     scale_discrete_manual(aesthetics = "linewidth", values = c(0.1, 0.4, 0.5)) +
     guides(color = "none", linewidth = "none") +
     new_scale_color() +
@@ -389,7 +389,7 @@ p1 <- profiles |>
     new_scale_color() +
     geom_point(aes(color = as.factor(fade)), alpha = 0) +
     geom_linerange(aes(ymin = 0, ymax = 0, color = as.factor(fade)), alpha = 0) +
-    scale_color_manual(values = c("#eba7c9", "#d9d9d9"),
+    scale_color_manual(values = c("#fcaed5", "#d9d9d9"),
                        labels = c("yes", "no"),
                        name = "identified?",
                        guide = guide_legend(override.aes = list(alpha = 1))) +
@@ -410,6 +410,8 @@ ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4Pbd, c4eta, ncat)
 
+profiles |> filter(bd == max(bd, na.rm = T))
+
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
     arrange(-as.numeric(name)) |> 
@@ -418,7 +420,7 @@ p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |>
                fill = name)) +
     geom_col(width = 1, color = "black",linewidth = 0.15,
              position = position_dodge(width = 0.5, reverse = T)) +
-    scale_fill_manual(values = c("#f7e9b7", "#86c3d9"), 
+    scale_fill_manual(values = c("#f7e9b7", "#94d6eb"), 
                       labels = c("expected", "actual"), 
                       name = "source", guide = guide_legend(reverse = TRUE)) +
     # scale_alpha_manual(values = c(0.4, 1)) +
