@@ -1,11 +1,12 @@
 library(patchwork)
 library(ggtext)
+library(ggnewscale)
 
-runner <- function(rawR0, raweta, ncat) {
+runner <- function(real_Pbd, real_eta, ncat) {
     P = dat$P
     
-    R0 = 1e14 * rawR0 / P
-    eta = 1e14 * raweta
+    R0 = 1e14 * real_Pbd / P
+    eta = 1e14 * real_eta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
@@ -351,68 +352,63 @@ runner(checkfit[1], checkfit[2], dat$P)
 
 
 
-profilefiles <- list.files("profiles_cluster", full.names = T)
+profilefiles <- list.files("profiles_R0_T0_bd_eta", full.names = T)
 toremove <- read_csv("remove_ncat5.csv", col_names = F)$X1
-profiles <- matrix(0, nrow = length(profilefiles) * 3, ncol = 3)
+profiles <- matrix(0, nrow = length(profilefiles) * 4, ncol = 4)
 for (i in 1:length(profilefiles)) {
     readin <- as.matrix(read.csv(profilefiles[i], header = F))
-    if (is.nan(readin[1, 1])) readin <- matrix(NA, nrow = 3, ncol = 3)
-    profiles[3 * (i - 1) + (1:3), ] <- readin
+    if (is.nan(readin[1, 1])) readin <- matrix(NA, nrow = 4, ncol = 4)
+    profiles[4 * (i - 1) + (1:4), ] <- readin
 }
-profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles_cluster/"), each = 3))
-colnames(profiles)[1:3] <- c("lT0", "lPbd", "leta")
+profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles_R0_T0_bd_eta/"), each = 4))
+colnames(profiles)[1:4] <- c("R0", "T0", "bd", "eta")
 
-# keepcme <- profiles |> select(cme, R0, T0, bd, eta) |> 
-#     mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
-#     pivot_wider(id_cols = cme, names_from = quant, values_from = R0) |> 
-#     filter(l > min) |> 
-#     pull(cme)
-
-profiles |> 
-    left_join(Ps, by = "cme") |> 
-    mutate(lbd = lPbd - log(P)) |>
-    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |>
-    pivot_wider(id_cols = cme, names_from = quant, values_from = lbd) |>
-    # mutate(fade = u - l < 1) |> 
+p1 <- profiles |> 
+    left_join(Ps, by = "cme") |>
+    mutate(lR0 = log(R0), lbd = log(bd), lPbd = log(bd) + log(P)) |> 
+    mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |>
+    pivot_wider(id_cols = cme, names_from = quant, values_from = lPbd) |>
     filter(!(is.na(m) | cme %in% toremove)) |> 
-    arrange(-m) |> mutate(idx = row_number()) |> 
-    arrange(as.numeric(cme == "c4")) |> 
-    ggplot(aes(x = idx, y = m, 
-               # color = cme %in% keepcme
-               # color = fade
-               )) +
-    geom_linerange(aes(ymin = l, ymax = u), linewidth = 0.2, color = "#eba7c9") +
-    geom_point(shape = 10, size = 2,
-               aes(color = cme == "c4", stroke = cme == "c4")) + 
-    scale_color_manual(values = c("black", "#e83600")) +
-    scale_discrete_manual(aesthetics = "stroke", values = c(0.2, 1)) +
+    arrange(-m) |> mutate(idx = row_number()) |>
+    mutate(fade = as.numeric(u < log(0.1))) |> 
+    mutate(grp = paste0(fade, as.numeric(cme == "c4"))) |> 
+    arrange(as.numeric(grp)) |> 
+    ggplot(aes(x = idx, y = m, color = grp)) +
+    geom_linerange(aes(ymin = l, ymax = u, linewidth = grp)) +
+    scale_color_manual(values = c("#d9d9d9", "#eba7c9", "#e83600")) +
+    scale_discrete_manual(aesthetics = "linewidth", values = c(0.1, 0.4, 0.5)) +
+    guides(color = "none", linewidth = "none") +
+    new_scale_color() +
+    geom_point(aes(color = grp, stroke = grp), shape = 10, size = 2) + 
+    scale_color_manual(values = c("#d9d9d9", "black", "#e83600")) +
+    scale_discrete_manual(aesthetics = "stroke", values = c(0.2, 0.4, 1)) +
     guides(color = "none", stroke = "none") +
     xlab("cme, rank-ordered") +
-    # ylab(bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
+    # ylab(bquote(log~bgroup("[", sum(p[i]),"]")*frac(beta,delta))) +
     ylab(bquote(log~frac(beta,delta))) +
-    ggtitle("a. Estimating HGT") +
+    new_scale_color() +
+    geom_point(aes(color = as.factor(fade)), alpha = 0) +
+    geom_linerange(aes(ymin = 0, ymax = 0, color = as.factor(fade)), alpha = 0) +
+    scale_color_manual(values = c("#eba7c9", "#d9d9d9"),
+                       labels = c("yes", "no"),
+                       name = "identified?",
+                       guide = guide_legend(override.aes = list(alpha = 1))) +
+    ggtitle("a. Estimating horizontal gene transfer") +
     theme_classic() +
     theme(legend.text = element_text(size = 11, family = "mono"),
           text = element_text(size = 12, family = "mono"),
           title = element_text(size = 14, family = "mono"),
           axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
           axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
-          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
+          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
+          plot.title = element_markdown())
 
-c4bd <- profiles[profiles$cme == "c4", 3][2]
-c4eta <- profiles[profiles$cme == "c4", 4][2]
-
-c4bd <- exp(profiles$m[profiles$cme == "c4"])
-c4eta <- c4bd / 0.9999
-
-c4bd <- 8.279984093491898e-8 * Ps$P[Ps$cme == "c4"]
-c4bd <- 4.13994e-8
-c4eta <- 4.25623e-8
-c4eta <- 4.13994e-8
+c4Pbd <- exp(profiles[profiles$cme == "c4", 2][2])
+c4eta <- exp(profiles[profiles$cme == "c4", 3][2])
 
 ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
-simvec <- runner(c4bd, c4eta, ncat)
+simvec <- runner(c4Pbd, c4eta, ncat)
 
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
@@ -424,7 +420,7 @@ p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |>
              position = position_dodge(width = 0.5, reverse = T)) +
     scale_fill_manual(values = c("#f7e9b7", "#86c3d9"), 
                       labels = c("expected", "actual"), 
-                      name = "", guide = guide_legend(reverse = TRUE)) +
+                      name = "source", guide = guide_legend(reverse = TRUE)) +
     # scale_alpha_manual(values = c(0.4, 1)) +
     # guides(alpha = "none") +
     labs(x = "# infected bins", y = "subject\ncount") +
