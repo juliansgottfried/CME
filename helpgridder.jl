@@ -291,7 +291,7 @@ function main(cme, R0i, R0f, logKetai, logKetaf, m, path)
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    R0seq = makeseq(R0i, R0f, m)
+    R0seq = 1 .- 10 .^ (-makeseq(R0i, R0f, m))
     logKetaseq = makeseq(logKetai, logKetaf, m)
 
     llik = ones(Float64, m, m) .* -Inf
