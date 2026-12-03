@@ -363,14 +363,23 @@ for (i in 1:length(profilefiles)) {
 profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles_R0_T0_bd_eta/"), each = 4))
 colnames(profiles)[1:4] <- c("R0", "T0", "bd", "eta")
 
-p1 <- profiles |> 
+fadecmes <- profiles |> 
     left_join(Ps, by = "cme") |>
-    mutate(lR0 = log(R0), lbd = log(bd), lPbd = log(bd) + log(P)) |> 
+    mutate(lPbd = log(bd) + log(P)) |> 
     mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |>
     pivot_wider(id_cols = cme, names_from = quant, values_from = lPbd) |>
     filter(!(is.na(m) | cme %in% toremove)) |> 
     arrange(-m) |> mutate(idx = row_number()) |>
-    mutate(fade = as.numeric(u < log(0.1))) |> 
+    filter(u < log(0.1)) |> pull(cme)
+
+p1 <- profiles |> 
+    left_join(Ps, by = "cme") |>
+    mutate(lR0 = log(R0), lbd = log(bd), lPbd = log(bd) + log(P), leta = log(eta)) |> 
+    mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |>
+    pivot_wider(id_cols = cme, names_from = quant, values_from = lbd) |>
+    filter(!(is.na(m) | cme %in% toremove)) |> 
+    arrange(-m) |> mutate(idx = row_number()) |>
+    mutate(fade = as.numeric(cme %in% fadecmes)) |> 
     mutate(grp = paste0(fade, as.numeric(cme == "c4"))) |> 
     arrange(as.numeric(grp)) |> 
     ggplot(aes(x = idx, y = m, color = grp)) +
