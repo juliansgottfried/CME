@@ -234,7 +234,7 @@ function likbody!(eta, R0,
     getlik1(finalmu, finalsigma, Ts)
 end
 
-function loaddata(cme, path)
+function loaddata(cme, ncat, path)
     df1 = DF.readdlm("$path/dfs/$(cme)_1.csv", ',')
     dfn = DF.readdlm("$path/dfs/$(cme)_n.csv", ',')
     dfnaid = DF.readdlm("$path/dfs/$(cme)_naid.csv", ',')
@@ -247,7 +247,6 @@ function loaddata(cme, path)
     kappa = df1[4]
     P = df1[5]
     f = df1[6]
-    ncat = trunc(Int, df1[7])
 
     bin = trunc.(Int, dfn[:, 1])
     x = dfn[:, 2]
@@ -261,7 +260,7 @@ function loaddata(cme, path)
     Y = dfnaid[:, 2]
     X = dfnaid[:, 3]
 
-    Ts = trunc.(Int, dfncat)[:, 1]
+    Ts = trunc.(Int, dfncat)[1:ncat, 1]
     
     (n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y)
 end
@@ -285,14 +284,18 @@ function profile(llik, seq, margin)
     [minimum(inter); seq[whichone]; maximum(inter)]
 end
 
-function main(cme, m, path)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, path)
+function main(cme, m, ncat, path)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, ncat, path)
 
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
     T0seq = log.(1 .- exp.(-makeseq(0, 5, m)))
     Pbdseq = makeseq(-25, 0, m)
+
+    # T0seq = makeseq(0, 1, m)
+    # Pbdseq = makeseq(1e-1, 1, m)
+
     etamat = [Pbdseq[j] - T0seq[i] for i in eachindex(T0seq), j in eachindex(Pbdseq)]
 
     llik = ones(Float64, m, m) .* -Inf
@@ -311,10 +314,11 @@ function main(cme, m, path)
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
+    # (profiles, llik)
 end
 
-function main2(cme, m, path)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, path)
+function main2(cme, m, ncat, path)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, ncat, path)
 
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)

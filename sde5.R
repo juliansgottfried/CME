@@ -8,7 +8,7 @@ setwd("~/Desktop/CME")
 
 hosttax <- read.table("cme_v2/hosts.txt", sep = "\t", header = T)
 
-create_dat <- function(cme, ncat) {
+create_dat <- function(cme) {
     if (!(cme %in% unique(assoc$cme_id))) {
         print("no")
         return()
@@ -87,25 +87,26 @@ create_dat <- function(cme, ncat) {
         mutate(mom = R / mu) |> group_by(aid) |> 
         summarize(Y = sum(mom * x)) |> pull(Y)
     
-    Ts <- as.numeric(table(factor(lister$stat, levels = 0:(ncat - 1))))
+    Ts <- as.numeric(table(factor(lister$stat, levels = 0:24)))
     
-    # write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f, ncat)),
-    #           paste0("dfs/", cme, "_1.csv"), col_names = F)
-    # write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi, X5 = lister$aid),
-    #           paste0("dfs/", cme, "_n.csv"), col_names = F)
-    # write_csv(data.frame(X1 = lister$p),
-    #           paste0("dfs/", cme, "_nbin.csv"), col_names = F)
-    # write_csv(data.frame(X1 = lister$s, X2 = lister$Y, X3 = lister$X),
-    #           paste0("dfs/", cme, "_naid.csv"), col_names = F)
-    # write_csv(data.frame(X1 = Ts),
-    #           paste0("dfs/", cme, "_ncat.csv"), col_names = F)
+    write_csv(data.frame(X1 = c(lister$n, lister$nbin, lister$naid, lister$kappa, lister$P, lister$f)),
+              paste0("dfs/", cme, "_1.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$bin, X2 = lister$x, X3 = lister$mu, X4 = lister$phi, X5 = lister$aid),
+              paste0("dfs/", cme, "_n.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$p),
+              paste0("dfs/", cme, "_nbin.csv"), col_names = F)
+    write_csv(data.frame(X1 = lister$s, X2 = lister$Y, X3 = lister$X),
+              paste0("dfs/", cme, "_naid.csv"), col_names = F)
+    write_csv(data.frame(X1 = Ts),
+              paste0("dfs/", cme, "_ncat.csv"), col_names = F)
     
-    lister
+    # lister
 }
+
 dat <- create_dat("c4", 5)
 
 write_csv(data.frame(unique(assoc$cme_id)), "cmes.csv", col_names = F)
-lapply(unique(assoc$cme_id), \(x) create_dat(x, 5))
+lapply(unique(assoc$cme_id), \(x) create_dat(x))
 
 data.frame(R0 = seq(from = 0.01, to = 5, length.out = 500),
            y = unlist(lapply(1 - 1 / seq(from = 0.01, to = 5, length.out = 500), \(x) max(0, x)))) |> 
