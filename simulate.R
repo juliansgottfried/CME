@@ -1,10 +1,10 @@
 library(patchwork)
 
-runner <- function(scR0, leta, ncat) {
+runner <- function(rawR0, raweta, ncat) {
     P = dat$P
     
-    eta <- 10 ^ leta
-    R0 <- scR0 * eta / P
+    eta <- 1e14 * raweta
+    R0 <- 1e14 * rawR0
     
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
@@ -368,11 +368,11 @@ p1 <- profiles |> select(cme, R0) |>
     labs(x = "cme, rank-ordered", y = bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
     ggtitle("a. Parameter estimation")
 
-c4R0 <- profiles[profiles$cme == "c4", 1][2]
+c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 2][2]
 
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
-simvec <- runner(c4R0, c4leta, ncat)
+simvec <- runner(c4bd, c4eta, ncat)
 
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
