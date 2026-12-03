@@ -11,30 +11,16 @@ addprocs(SlurmManager())
 # 1:201
 # 202:402
 # 403:603
-pmap(202:402) do i
+pmap(403:603) do i
     fs.main(cme[i], 500, 5, path)
 end
-# heatmap(llik, color = :acton)
 
 #=
-path = "."
-include("$path/helpgridder.jl")
-import DelimitedFiles as DF
-cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
-
+gather = zeros(Int, size(cme)[1])
 for i in eachindex(cme)
     println(i)
-    fs.main2(cme[i], 500, 5, path)
+    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = fs.loaddata(cme[i], 5, path)
+    gather[i] = sum(Ts[2:ncat] .> 0)
 end
-=#
-
-#=
-cme = "c739"
-include("$path/helpgridder.jl")
-profiles, llik = fs.main(cme, 80, 9, path)
-heatmap(llik)
-profiles
-
-n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = fs.loaddata(cme, 9, path)
-Ts
+DF.writedlm("remove_ncat5.csv", cme[gather .== 0], ',')
 =#

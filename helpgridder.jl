@@ -290,17 +290,14 @@ function main(cme, m, ncat, path)
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    T0seq = log.(1 .- exp.(-makeseq(0, 5, m)))
-    Pbdseq = makeseq(-25, 0, m)
-
-    # T0seq = makeseq(0, 1, m)
-    # Pbdseq = makeseq(1e-1, 1, m)
+    T0seq = log.(1.0 .- exp.(-makeseq(0.0, 5.0, m)))
+    Pbdseq = makeseq(-25.0, 0.0, m)
 
     etamat = [Pbdseq[j] - T0seq[i] for i in eachindex(T0seq), j in eachindex(Pbdseq)]
 
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(T0seq), j in eachindex(Pbdseq)
-        if etamat[i, j] > 0
+        if etamat[i, j] > 0.0
             llik[i, j] = -Inf
             continue
         end
@@ -313,29 +310,6 @@ function main(cme, m, ncat, path)
     end
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
-    DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
-    # (profiles, llik)
-end
-
-function main2(cme, m, ncat, path)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, ncat, path)
-
-    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
-    prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
-
-    seq = makeseq(-25, 0, m)
-
-    llik = ones(Float64, m) .* -Inf
-    for i in eachindex(seq)
-        try
-            llik[i] = likbody!(1.0e14exp(seq[i]), 1.0e14exp(seq[i]) / P,
-                n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-                Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
-        catch
-        end
-    end
-
-    profiles = [profile(llik, seq, 0)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
 end
 

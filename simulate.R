@@ -351,16 +351,16 @@ runner(checkfit[1], checkfit[2], dat$P)
 
 
 
-profilefiles <- list.files("profiles", full.names = T)
-profiles <- matrix(0, nrow = length(profilefiles) * 1, ncol = 3)
+profilefiles <- list.files("profiles_cluster", full.names = T)
+toremove <- read_csv("remove_ncat5.csv", col_names = F)$X1
+profiles <- matrix(0, nrow = length(profilefiles) * 3, ncol = 3)
 for (i in 1:length(profilefiles)) {
     readin <- as.matrix(read.csv(profilefiles[i], header = F))
-    if (is.nan(readin[1, 1])) readin <- matrix(NA, nrow = 1, ncol = 3)
-    profiles[1 * (i - 1) + (1:1), ] <- readin
+    if (is.nan(readin[1, 1])) readin <- matrix(NA, nrow = 3, ncol = 3)
+    profiles[3 * (i - 1) + (1:3), ] <- readin
 }
-profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles/"), each = 1))
-# colnames(profiles)[1:4] <- c("R0", "T0", "bd", "eta")
-colnames(profiles)[1:3] <- c("l", "m", "u")
+profiles <- data.frame(profiles) |> mutate(cme = rep(str_remove(str_remove(profilefiles, ".csv"), "profiles_cluster/"), each = 3))
+colnames(profiles)[1:3] <- c("lT0", "lPbd", "leta")
 
 # keepcme <- profiles |> select(cme, R0, T0, bd, eta) |> 
 #     mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
@@ -368,16 +368,13 @@ colnames(profiles)[1:3] <- c("l", "m", "u")
 #     filter(l > min) |> 
 #     pull(cme)
 
-p1 <- profiles |> 
+profiles |> 
     left_join(Ps, by = "cme") |> 
-    mutate(l = l - log(P),
-           m = m - log(P),
-           u = u - log(P)) |> 
-    # select(cme, R0, T0, bd, eta) |> 
-    # mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |> 
-    # pivot_wider(id_cols = cme, names_from = quant, values_from = bd) |> 
+    mutate(lbd = lPbd - log(P)) |>
+    mutate(quant = rep(c("l", "m", "u"), length(profilefiles))) |>
+    pivot_wider(id_cols = cme, names_from = quant, values_from = lbd) |>
     # mutate(fade = u - l < 1) |> 
-    filter(!is.na(m)) |> 
+    filter(!(is.na(m) | cme %in% toremove)) |> 
     arrange(-m) |> mutate(idx = row_number()) |> 
     arrange(as.numeric(cme == "c4")) |> 
     ggplot(aes(x = idx, y = m, 
@@ -393,14 +390,14 @@ p1 <- profiles |>
     xlab("cme, rank-ordered") +
     # ylab(bquote(bgroup("[", sum(p[i]),"]")*frac(R[0],eta))) +
     ylab(bquote(log~frac(beta,delta))) +
-    ggtitle("a. Estimating HGT")
-    # theme_classic() +
-    # theme(legend.text = element_text(size = 11, family = "mono"),
-    #       text = element_text(size = 12, family = "mono"),
-    #       title = element_text(size = 14, family = "mono"),
-    #       axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
-    #       axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
-    #       plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
+    ggtitle("a. Estimating HGT") +
+    theme_classic() +
+    theme(legend.text = element_text(size = 11, family = "mono"),
+          text = element_text(size = 12, family = "mono"),
+          title = element_text(size = 14, family = "mono"),
+          axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
+          axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
+          plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"))
 
 c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 4][2]
@@ -413,6 +410,7 @@ c4bd <- 4.13994e-8
 c4eta <- 4.25623e-8
 c4eta <- 4.13994e-8
 
+ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4bd, c4eta, ncat)
 
