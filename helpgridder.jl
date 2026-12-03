@@ -291,8 +291,8 @@ function main(cme, m, path)
     Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
 
-    R0seq = 1 .- exp.(-fs.makeseq(0, 30, m))
-    T0seq = 1 .- exp.(-fs.makeseq(0, 30, m))
+    R0seq = 1 .- exp.(-makeseq(0, 30, m))
+    T0seq = 1 .- exp.(-makeseq(0, 30, m))
     bdmat = [(T0seq[j] / (1 - T0seq[j])) * (1 - R0seq[i]) / P for i in eachindex(R0seq), j in eachindex(T0seq)]
     etamat = [(1 - R0seq[i]) / (1 - T0seq[j]) for i in eachindex(R0seq), j in eachindex(T0seq)]
 
@@ -303,7 +303,7 @@ function main(cme, m, path)
             continue
         end
         try
-            llik[i, j] = fs.likbody!(1.0e14etamat[i, j], 1.0e14bdmat[i, j],
+            llik[i, j] = likbody!(1.0e14etamat[i, j], 1.0e14bdmat[i, j],
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
                 Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
         catch
