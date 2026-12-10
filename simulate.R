@@ -5,7 +5,7 @@ library(ggnewscale)
 runner <- function(real_Pbd, real_eta, ncat) {
     P = dat$P
     
-    R0 = 1e14 * real_Pbd / P
+    R0 = 1e14 * real_Pbd
     eta = 1e14 * real_eta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
@@ -412,14 +412,12 @@ p1 <- profiles |>
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
 
-c4Pbd <- exp(profiles[profiles$cme == "c4", 2][2])
-c4eta <- exp(profiles[profiles$cme == "c4", 3][2])
+c4Pbd <- profiles[profiles$cme == "c4", 3][2]
+c4eta <- profiles[profiles$cme == "c4", 4][2]
 
 ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
 simvec <- runner(c4Pbd, c4eta, ncat)
-
-profiles |> filter(bd == max(bd, na.rm = T))
 
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
