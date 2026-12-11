@@ -15,12 +15,10 @@ pmap(1:100) do i
     fs.main(cme[i], 500, 5, path)
 end
 
-#=
-gather = zeros(Int, size(cme)[1])
-for i in eachindex(cme)
-    println(i)
-    n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = fs.loaddata(cme[i], 5, path)
-    gather[i] = sum(Ts[2:ncat] .> 0)
-end
-DF.writedlm("remove_ncat5.csv", cme[gather .== 0], ',')
-=#
+path = "."
+include("$path/helpgridder.jl")
+import DelimitedFiles as DF
+cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
+ret = fs.main("c4", 500, 5, path)
+ret[1]
+ret[2]

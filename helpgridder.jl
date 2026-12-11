@@ -32,15 +32,21 @@ function empties(n, nbin, naid, ncat)
     Ycond = zeros(Float64, naid)
 
     z = zeros(Float64, n)
+    z_ind = zeros(Float64, n)
 
     theta = zeros(Float64, n)
+    theta_ind = zeros(Float64, n)
 
     probs = zeros(Float64, naid, ncat)
+    probs_ind = zeros(Float64, naid, ncat)
 
     finalmu = zeros(Float64, ncat)
-    finalsigma = zeros(Float64, ncat, ncat)
+    finalmu_ind = zeros(Float64, ncat)
 
-    (Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+    finalsigma = zeros(Float64, ncat, ncat)
+    finalsigma_ind = zeros(Float64, ncat, ncat)
+
+    (Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind)
 end
 
 function prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
@@ -185,6 +191,10 @@ function getz(bin_i, Ey, Sigma12, Sigma22, x_i, p, Y_i, Ycond_i)
     (Ey[bin_i] + (Sigma12 / Sigma22) * [x_i - p[bin_i]; Y_i - Ycond_i]) / x_i
 end
 
+function getz_ind(bin_i, Ey_ind, Sigmaxy_ind, x_i, p)
+    (Ey_ind[bin_i] + (Sigmaxy_ind[bin_i, 2] / Sigmaxy_ind[bin_i, 1]) * (x_i - p[bin_i])) / x_i
+end
+
 function checkz!(z, i)
     if z[i] < 1.0e-16 z[i] = 1.0e-16
     elseif z[i] > 1.0-1.0e-16 z[i] = 1.0-1.0e-16
@@ -203,9 +213,21 @@ function fillz!(i, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
     checkz!(z, i)
 end
 
+function fillz_ind!(i, bin, aid, Sigmaxy_ind, Ey_ind, x, p, z_ind)
+    bin_i, aid_i = grabidx(i, bin, aid)
+    z_ind[i] = getz_ind(bin_i, Ey_ind, Sigmaxy_ind, x[i], p)
+    checkz!(z_ind, i)
+end
+
 function fillzloop!(n, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
     for i in 1:n
         fillz!(i, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
+    end
+end
+
+function fillz_indloop!(n, bin, aid, Sigmaxy_ind, Ey_ind, x, p, z_ind)
+    for i in 1:n
+        fillz_ind!(i, bin, aid, Sigmaxy_ind, Ey_ind, x, p, z_ind)
     end
 end
 
@@ -251,29 +273,46 @@ end
 
 function likbody!(eta, R0,
             n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-            Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+            Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind)
     EY = getEY(kappa, eta, R0, P, f)
     fillEy!(kappa, eta, R0, f, EY, p, Ey)
     fillEy_ind!(kappa, eta, R0, p, f, Ey_ind)
+
     fillAXY!(kappa, eta, R0, EY, P, AXY)
     fillAxYy!(kappa, eta, R0, EY, P, AxYy)
+
     fillsXY!(EY, sXY)
     fillsxYy!(EY, Ey, nbin, sxYy)
     fillsxy_ind!(Ey, sxy_ind)
+
     fillbXY!(sXY, bXY)
     fillbxYy!(sxYy, bxYy)
     fillbxy_ind!(sxy_ind, bxy_ind)
+
     fillSigmaXY!(AXY, bXY, SigmaXY)
     fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
     fillSigmaxy_indloop!(nbin, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+
     fillYcond!(EY, SigmaXY, X, P, Ycond)
+
     fillSigma22!(SigmaXY, Sigma22)
+
     fillzloop!(n, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
+    fillz_indloop!(n, bin, aid, Sigmaxy_ind, Ey_ind, x, p, z_ind)
+
     filltheta!(phi, mu, z, theta)
+    filltheta!(phi, mu, z_ind, theta_ind)
+
     pbloop!(naid, s, ncat, theta, probs)
+    pbloop!(naid, s, ncat, theta_ind, probs_ind)
+
     fillfinalmu!(probs, finalmu)
+    fillfinalmu!(probs_ind, finalmu_ind)
+
     fillfinalsigmaloop!(naid, probs, finalsigma)
-    getlik(finalmu, finalsigma, Ts)
+    fillfinalsigmaloop!(naid, probs_ind, finalsigma_ind)
+
+    (getlik(finalmu, finalsigma, Ts), getlik(finalmu_ind, finalsigma_ind, Ts))
 end
 
 function loaddata(cme, ncat, path)
@@ -323,13 +362,13 @@ function profile(llik, seq, margin)
     stat = 2(hatlik .- maxlik)
     inter = seq[stat .< 3.841459]
     if size(inter)[1] == 0 return [NaN; NaN; NaN] end
-    [minimum(inter); seq[whichone]; maximum(inter)]
+    [minimum(inter), seq[whichone], maximum(inter)]
 end
 
 function main(cme, m, ncat, path)
     n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, ncat, path)
 
-    Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
+    Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
     T0seq = log.(1.0 .- exp.(-makeseq(0.0, 5.0, m)))
@@ -338,21 +377,27 @@ function main(cme, m, ncat, path)
     etamat = [Pbdseq[j] - T0seq[i] for i in eachindex(T0seq), j in eachindex(Pbdseq)]
 
     llik = ones(Float64, m, m) .* -Inf
+    llik_ind = ones(Float64, m, m) .* -Inf
     for i in eachindex(T0seq), j in eachindex(Pbdseq)
         if etamat[i, j] > 0.0
             llik[i, j] = -Inf
             continue
         end
         try
-            llik[i, j] = likbody!(1.0e14exp(etamat[i, j]), 1.0e14exp(Pbdseq[j]) / P,
+            ret = likbody!(1.0e14exp(etamat[i, j]), 1.0e14exp(Pbdseq[j]) / P,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-                Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+                Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind)
+            llik[i, j] = ret[1]
+            llik_ind[i, j] = ret[2]
         catch
         end
     end
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
-    DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
+    lliks = [maximum(llik), maximum(llik_ind)]
+    # DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
+    # DF.writedlm("$path/lik/$cme.csv", lliks, ',')
+    (profiles, lliks)
 end
 
 end
