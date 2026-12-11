@@ -1,6 +1,7 @@
 module helper
 
 import StochasticDiffEq as SDE
+import DiffEqCallbacks as CB
 import DelimitedFiles as DF
 
 μx(x, xbar, m) = @. m * (xbar - x)
@@ -54,18 +55,7 @@ function getsol(sol, S)
     outu = (reduce(hcat, [sol.u[i] for i in eachindex(sol.t)])')
     outx = outu[:, 1:2:2S]
     outy = outu[:, 2:2:2S]
-
-    # outx[outx .> 1] .= 1
-    # outx[outx .< 0] .= 0
-    # outy[outy .> outx] .= outx[outy .> outx]
-    # outy[outy .< 0] .= 0
-
     (outx, outy)
-end
-
-function gettime(T, J)
-    stepper = div(T, J) == 0 ? 1 : div(T, J)
-    min(div(T, 2), J):stepper:T
 end
 
 function makeseq(init, final, m)
@@ -75,9 +65,42 @@ function makeseq(init, final, m)
     seq
 end
 
-function runner(i)
-    DF.writedlm("simulations/x_$i.csv", outx[timeidx, :], ',')
-    DF.writedlm("simulations/y_$i.csv", outy[timeidx, :], ',')
+function gettime(T, J)
+    trunc.(Int, makeseq(0.5T, T, J))
+end
+
+function runner(idx, S, xbar, m, Nt, π, bd, η)
+    p = (S, xbar, m, Nt, π, bd, η)
+
+    x0 = xbar
+    y0 = zeros(Float64, S)
+    u0 = makeu0(x0, y0)
+
+    prob = SDE.SDEProblem(f!, g!,
+        u0, (0.0, Nt / 10.0), p, noise_rate_prototype = setA(S))
+
+    for i in 1:10
+        println("$idx, $i")
+
+        sol = SDE.solve(prob, SDE.ImplicitEM(),
+            callback = CB.PositiveDomain())
+
+        outx, outy = getsol(sol, S)
+        outz = outy ./ outx
+        outz[outz .< 0] .= NaN
+        outz[outz .> 1] .= NaN
+
+        removeidx = sum(eachcol(isnan.(outz))) .== 0
+
+        outx = outx[removeidx, :]
+        outy = outy[removeidx, :]
+        # outz = outz[removeidx, :]
+
+        timeidx = helper.gettime(sum(removeidx), 42)
+
+        DF.writedlm("simulations/x_$(idx)_$i.csv", outx[timeidx, :], ',')
+        DF.writedlm("simulations/y_$(idx)_$i.csv", outy[timeidx, :], ',')
+    end
 end
 
 end

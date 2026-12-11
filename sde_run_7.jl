@@ -1,25 +1,25 @@
-import StochasticDiffEq as SDE
-import DiffEqCallbacks as CB
+# import StochasticDiffEq as SDE
+# import DiffEqCallbacks as CB
 import DelimitedFiles as DF
-import Plots
+# import Plots
 
 include("sde_functions_7.jl")
 
 xbar = DF.readdlm("xbar.csv", ',')
 S = size(xbar)[1]
-κ = 117
+κ = 117.4945
 Nt = 1.0e14
 m = κ / Nt
-π = 0.0455
+π = 0.04545593
 # bd = exp.(helper.makeseq(-25, log(1 / sum(xbar)), 10))
-bd = exp.(helper.makeseq(-25, -10, 10))
+bd = exp.(helper.makeseq(-25, -14, 10))
 η = 1.0e-8 .+ sum(xbar) .* bd
 # sum(xbar) .* bd .+ 1 .- η
 
-# for i in eachindex(R0s) helper.runner(i, S, xbar, κ, π, R0s, η) end
+for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η[idx]) end
 
-idx = 1
-p = (S, xbar, m, Nt, π, bd[idx], η[idx])
+#=
+p = (S, xbar, m, Nt, π, bd[10], η[10])
 
 x0 = xbar
 y0 = zeros(Float64, S)
@@ -46,3 +46,4 @@ timeidx = helper.gettime(sum(removeidx), 42)
 Plots.plot(outx[timeidx, :], color = :black, label = false)
 Plots.plot(outy[timeidx, :], color = :black, label = false)
 Plots.plot(outz[timeidx, :], color = :black, label = false)
+=#

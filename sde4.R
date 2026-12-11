@@ -31,6 +31,18 @@ kappa_dat <- list(n_sub = nrow(abundance),
                   n_bin = ncol(abundance),
                   x = as.matrix(abundance),
                   p = as.numeric(colMeans(abundance)))
+
+kappalik <- function(kappa) {
+    target <- 0
+    for (i in 1:kappa_dat$n_sub) {
+        target <- target + sum(dbeta(kappa_dat$x[i, ], kappa * kappa_dat$p, kappa * (1 - kappa_dat$p), log = T))
+    }
+    target
+}
+kapparange <- seq(from = 117, to = 118, length.out = 1000)
+ret <- sapply(kapparange, kappalik)
+kappa <- kapparange[which.max(ret)]
+
 kappa_mod <- cmdstan_model("kappa.stan")
 kappa_fit <- kappa_mod$sample(
     data = kappa_dat,

@@ -444,3 +444,26 @@ p1 / p2 &
           axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
+
+
+xdf <- read_csv("simulations/x_1_1.csv", col_names = F)
+ydf <- read_csv("simulations/y_1_1.csv", col_names = F)
+xdf <- xdf |> mutate(aid = 1:42) |> 
+    pivot_longer(-aid, names_to = "bin", values_to = "x") |> 
+    mutate(bin = as.numeric(str_remove(bin, "X")))
+ydf <- ydf |> mutate(aid = 1:42) |> 
+    pivot_longer(-aid, names_to = "bin", values_to = "y") |> 
+    mutate(bin = as.numeric(str_remove(bin, "X")))
+xdf$y <- ydf$y
+xdf$z <- xdf$y / xdf$x
+simdf <- xdf |> left_join(data.frame(mu = dat$mu, 
+                            phi = dat$phi, 
+                            bin = dat$bin, 
+                            aid = dat$aid), 
+                 by = c("aid", "bin")) |> 
+    na.omit() |> 
+    left_join(data.frame(p = dat$p, bin = 1:dat$nbin), by = "bin") |> 
+    group_by(aid) |> 
+    mutate(X = sum(x), Y = sum(y)) |> ungroup()
+simdf$R <- rnbinom(dat$n, mu = simdf$mu * simdf$z, size = simdf$phi)
+simdf |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) |> table() |> plot()
