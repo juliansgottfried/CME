@@ -484,8 +484,8 @@ writesimdf <- function(idx, i) {
 }
 for (idx in 1:10) {
     for (i in 1:10) {
-        idx = 9
-        i = 1
         writesimdf(idx, i)
     }
 }
+write_csv(data.frame(X = unlist(lapply(str_split(list.files("simdfs"), "_"), \(x) paste0(x[[1]], "_", x[[2]])))),
+          "simnames.csv", col_names = F)
