@@ -147,7 +147,7 @@ function fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
     end
 end
 
-function fillAxy_ind_i!(i, R0, p, Ey_ind, Axy_ind)
+function fillAxy_ind_i!(i, kappa, eta, R0, p, Ey_ind, Axy_ind)
     Axy_ind[2, 1] = R0 * Ey_ind[i]
     Axy_ind[2, 2] = -2kappa - eta + R0 * (p[i] - 2 * Ey_ind[i])
     Axy_ind[3, 2] = 2R0 * Ey_ind[i]
@@ -158,14 +158,14 @@ function getSigmaxy_ind_i!(i, Axy_ind, bxy_ind, Sigmaxy_ind)
     Sigmaxy_ind[i, :] .= Axy_ind \ bxy_ind[i, :]
 end
 
-function fillSigmaxy_ind!(i, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
-    fillAxy_ind_i!(i, R0, p, Ey_ind, Axy_ind)
+function fillSigmaxy_ind!(i, kappa, eta, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+    fillAxy_ind_i!(i, kappa, eta, R0, p, Ey_ind, Axy_ind)
     getSigmaxy_ind_i!(i, Axy_ind, bxy_ind, Sigmaxy_ind)
 end
 
-function fillSigmaxy_indloop!(nbin, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+function fillSigmaxy_indloop!(nbin, kappa, eta, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
     for i in 1:nbin
-        fillSigmaxy_ind!(i, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+        fillSigmaxy_ind!(i, kappa, eta, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
     end
 end
 
@@ -291,7 +291,7 @@ function likbody!(eta, R0,
 
     fillSigmaXY!(AXY, bXY, SigmaXY)
     fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
-    fillSigmaxy_indloop!(nbin, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+    fillSigmaxy_indloop!(nbin, kappa, eta, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
 
     fillYcond!(EY, SigmaXY, X, P, Ycond)
 
@@ -380,7 +380,6 @@ function main(cme, m, ncat, path)
     llik_ind = ones(Float64, m, m) .* -Inf
     for i in eachindex(T0seq), j in eachindex(Pbdseq)
         if etamat[i, j] > 0.0
-            llik[i, j] = -Inf
             continue
         end
         try
@@ -394,10 +393,11 @@ function main(cme, m, ncat, path)
     end
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
+    profiles_ind = [profile(llik_ind, T0seq, 1) profile(llik_ind, Pbdseq, 2) profile(llik_ind, etamat, 0)]
     lliks = [maximum(llik), maximum(llik_ind)]
     # DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
     # DF.writedlm("$path/lik/$cme.csv", lliks, ',')
-    (profiles, lliks)
+    (profiles, profiles_ind, lliks)
 end
 
 end

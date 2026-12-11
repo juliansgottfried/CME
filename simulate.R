@@ -2,10 +2,10 @@ library(patchwork)
 library(ggtext)
 library(ggnewscale)
 
-runner <- function(real_Pbd, real_eta, ncat) {
+runner <- function(real_bd, real_eta, ncat) {
     P = dat$P
     
-    R0 = 1e14 * real_Pbd
+    R0 = 1e14 * real_bd
     eta = 1e14 * real_eta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
@@ -169,189 +169,6 @@ runner <- function(real_Pbd, real_eta, ncat) {
     pmn_mu
 }
 
-ncat <- 23
-datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
-
-plot(datavec)
-plot(runner(c4R0, c4leta, ncat))
-
-testsamp1 <- floor(runif(1000, -10, 10))
-testsamp2 <- floor(runif(1000, -10, 10))
-plot(mnormt::dmnorm(cbind(testsamp1, testsamp2), varcov = pmn_sigma, log = T),
-     log(mnormt::pmnorm(cbind(testsamp1, testsamp2) + 0.5, varcov = pmn_sigma) -
-        mnormt::pmnorm(cbind(testsamp1, testsamp2) - 0.5, varcov = pmn_sigma)))
-
-alldiag <- list.files("standiagnostics", full.names = T)
-allfit <- list.files("stanfits", full.names = T)
-gather <- NULL
-for (i in 1:length(allfiles)) {
-    print(i)
-    if (sum(read_csv(allfiles[i])$num_divergent) == 0) {
-        tmpdf <- read_csv(allfit[i])
-        tmpdf$lR0 <- log10(tmpdf$scR0 * 10 ^ tmpdf$leta)
-        gather <- rbind(gather, 
-                        cbind(c(mean(tmpdf$lR0), var(tmpdf$lR0), 
-                                quantile(tmpdf$lR0, c(0.025, 0.5, 0.975))),
-                              c(mean(tmpdf$leta), var(tmpdf$leta), 
-                                quantile(tmpdf$leta, c(0.025, 0.5, 0.975)))) |> 
-                            data.frame() |> 
-                            mutate(stat = c("mean", "var", "l", "m", "u"),
-                                   idx = i))
-    }
-}
-colnames(gather)[1:2] <- c("lR0", "leta")
-gather$cme <- str_remove(str_remove(allfit, "stanfits/"), ".csv")[gather$idx]
-pimeansdf <- data.frame(pimeans)
-pimeansdf$cme <- names(pimeans)
-
-plotgather <- gather |> 
-    pivot_longer(c(lR0, leta)) |> 
-    pivot_wider(id_cols = c(cme, name), names_from = stat, values_from = value) |> 
-    left_join(pimeansdf, by = "cme") |> 
-    group_by(cme) |> 
-    mutate(keep = sum(sqrt(var) / mean < 0.1)) |> 
-    ungroup() |> filter(keep == 2) |> select(-keep) |> 
-    pivot_wider(id_cols = cme, values_from = mean:pimeans, names_from = name)
-
-scR0s <- exp(seq(from = log(min(plotgather$l_scR0)) - 0.1, to = log(max(plotgather$u_scR0)) + 0.1, length.out = 40))
-letas <- exp(seq(from = log(min(plotgather$l_leta)) - 0.1, to = log(max(plotgather$u_leta)) + 0.1, length.out = 40))
-scR0s <- (seq(from = (min(plotgather$l_scR0)) - 0.1, to = (max(plotgather$u_scR0)) + 0.1, length.out = 40))
-letas <- (seq(from = (min(plotgather$l_leta)) - 0.1, to = (max(plotgather$u_leta)) + 0.1, length.out = 40))
-grid <- expand.grid(scR0s, letas)
-# ret <- cbind(grid, t(apply(grid, 1, \(x) runner(x[1], x[2]))))
-ret <- cbind(grid, apply(grid, 1, \(x) runner(x[1], x[2])))
-# colnames(ret) <- c("scR0", "f", "p0", "p1", "p2", "z")
-colnames(ret) <- c("scR0", "leta", "theta")
-
-Ps <- sapply(unique(plotgather$cme), \(x) create_dat(x)$P)
-Psdf <- data.frame(P = Ps, cme = names(Ps))
-plotgather <- plotgather |> left_join(Psdf, by = "cme") |> 
-    mutate(dist = 1 / P - exp(m_lR0 - m_leta))
-
-ret |> 
-    ggplot(aes(x = leta, y = lR0, fill = BayesRTMB::log1m_exp(theta))) +
-    # geom_tile() +
-    # geom_abline(slope = -1, color = "black",
-    #             linetype = 3, linewidth = 0.5) +
-    geom_pointrange(data = plotgather,
-               aes(x = (m_leta), 
-                   xmin = (l_leta), xmax = (u_leta),
-                   y = (m_lR0), 
-                   color = cme != "c4",
-                   alpha = 1 / dist),
-               fill = "white", 
-               # alpha = 0.5, 
-               shape = 10, stroke = 0.6, linewidth = 0.15) +
-    geom_pointrange(data = plotgather,
-                    aes(x = (m_leta), 
-                        y = (m_lR0), 
-                        ymin = (l_lR0), ymax = (u_lR0),
-                        color = cme != "c4",
-                        alpha = 1 / dist),
-                    fill = "white", 
-                    # alpha = 0.5, 
-                    shape = 10, stroke = 0.6, linewidth = 0.15) +
-    scale_color_manual(values = c("red", "black"),
-                       # values = c("red", "#35adbd"),
-                       labels = c("c4", "other"),
-                       name = "cme") +
-    scale_fill_gradient(low = "black", high = "white", name = "log prob\ninfection") +
-    scale_alpha_continuous(range = c(0.2, 1)) +
-    guides(fill = guide_colorbar(order = 1), 
-           color = guide_legend(order = 2),
-           alpha = "none") +
-    labs(x = bquote(log[10]~eta), y = bquote(log[10]~R[0])) +
-    theme_classic() +
-    coord_fixed(ratio = diff(range(log(letas))) / diff(range(log(scR0s)))) +
-    theme(text = element_text(size = 12, family = "mono"),
-           axis.title.y = element_text(angle = 0, vjust = 0.5))
-
-# ret |> mutate(R0star = R0 / eta) |> 
-#     ggplot(aes(x = R0star, y = p0, group = eta, color = eta)) +
-#     geom_line() +
-#     theme_classic()
-# ret |> mutate(R0star = R0 / eta) |> 
-#     ggplot(aes(x = log(R0star), y = p1, group = eta, color = eta)) +
-#     geom_line() +
-#     theme_classic()
-# ret |> mutate(R0star = R0 / eta) |> 
-#     ggplot(aes(x = log(R0star), y = p2, group = eta, color = eta)) +
-#     geom_line() +
-#     theme_classic()
-# ret |> filter(!is.na(var) & !is.infinite(var)) |> 
-#     group_by(R0, f) |> summarize(var = mean(var)) |> 
-#     ggplot(aes(x = R0, y = f, fill = var)) +
-#     geom_tile() +
-#     theme_classic()
-# ret |> filter(!is.na(var) & !is.infinite(var)) |> 
-#     group_by(eta, f) |> summarize(var = mean(var)) |> 
-#     ggplot(aes(x = eta, y = f, fill = var)) +
-#     geom_tile() +
-#     theme_classic()
-ret |> 
-    filter(eta == etas[1]) |> 
-    ggplot(aes(x = R0, y = plot)) +
-    geom_line() +
-    theme_classic()
-ret |> 
-    filter(eta == etas[4]) |> 
-    ggplot(aes(x = R0, y = plot)) +
-    geom_line() +
-    theme_classic()
-ret |> 
-    filter(eta == etas[10]) |> 
-    ggplot(aes(x = R0, y = plot)) +
-    geom_line() +
-    theme_classic()
-ret |> 
-    filter(eta == etas[25]) |> 
-    ggplot(aes(x = R0, y = plot)) +
-    geom_line() +
-    theme_classic()
-
-juliaret <- array(NA, dim = c(13, 13, 4))
-for (i in 1:13) {
-    for (j in 1:13) {
-        fn <- paste0("simulations/z_", i, "_", j, ".csv")
-        if (!file.exists(fn)) next
-        tmpz <- as.matrix(read_csv(paste0("simulations/z_", i, "_", j, ".csv"), col_names = F))
-        tmpz[tmpz < 0] <- 0
-        tmpz[tmpz > 1] <- 1
-        juliaret[i, j, 1] <- mean(tmpz)
-        juliaret[i, j, 2] <- mean(apply(tmpz, 1, var))
-        juliaret[i, j, 3] <- mean(cor(tmpz))
-        juliaret[i, j, 4] <- mean(cov(tmpz))
-    }
-}
-data.frame(juliaret[,,3]) |> 
-    mutate(R0 = 1:13) |> 
-    pivot_longer(-R0) |> mutate(eta = as.numeric(str_remove(name, "X"))) |> 
-    # filter(eta == 7) |> 
-    ggplot(aes(x = eta, y = R0, fill = (value))) +
-    geom_tile() +
-    scale_fill_viridis_c(option = 14, na.value = "white") +
-    theme_classic()
-
-colnames(juliasim) <- c("R0", "plot")
-juliasim |> 
-    ggplot(aes(x = R0, y = plot)) +
-    geom_line() +
-    theme_classic()
-
-fittedcmes <- unique(plotgather$cme)
-testcme <- which(fittedcmes == "c55")
-dat <- create_dat(fittedcmes[testcme])
-realtab <- data.frame(R = dat$R, aid = dat$aid) |>
-    group_by(aid) |> summarize(X = sum(R > 0)) |>
-    mutate(X = factor(X, levels = 0:22)) |>
-    pull(X) |> table()
-plot(realtab / sum(realtab))
-
-checkfit <- as.numeric(gather |> filter(cme == fittedcmes[testcme], stat == "mean") |> select(scR0, leta))
-runner(checkfit[1], checkfit[2], dat$P)
-
-
-
 profilefiles <- list.files("profiles_R0_T0_bd_eta", full.names = T)
 toremove <- read_csv("remove_ncat5.csv", col_names = F)$X1
 profiles <- matrix(0, nrow = length(profilefiles) * 4, ncol = 4)
@@ -412,12 +229,12 @@ p1 <- profiles |>
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
 
-c4Pbd <- profiles[profiles$cme == "c4", 3][2]
+c4bd <- profiles[profiles$cme == "c4", 3][2]
 c4eta <- profiles[profiles$cme == "c4", 4][2]
 
 ncat <- 23
 datavec <- as.numeric(table(factor(dat$stat, levels = 0:(ncat - 1))))
-simvec <- runner(c4Pbd, c4eta, ncat)
+simvec <- runner(c4bd, c4eta, ncat)
 
 p2 <- data.frame(data = datavec, sim = simvec, bin = 0:(ncat - 1)) |> 
     pivot_longer(-bin) |> mutate(name = factor(name, levels = c("sim", "data"))) |> 
@@ -444,10 +261,6 @@ p1 / p2 &
           axis.title.x = element_text(angle = 0, vjust = -1, hjust = 0.5),
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
-
-
-
-
 
 writesimdf <- function(idx, i) {
     xdf <- read_csv(paste0("simulations/x_", idx, "_", i, ".csv"), col_names = F)

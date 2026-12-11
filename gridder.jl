@@ -19,6 +19,7 @@ path = "."
 include("$path/helpgridder.jl")
 import DelimitedFiles as DF
 cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
-ret = fs.main("c4", 500, 5, path)
+ret = fs.main("c4", 200, 5, path)
 ret[1]
 ret[2]
+ret[3]
