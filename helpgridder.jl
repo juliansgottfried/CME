@@ -7,18 +7,23 @@ import MvNormalCDF as MVN
 
 function empties(n, nbin, naid, ncat)
     Ey = zeros(Float64, nbin)
+    Ey_ind = zeros(Float64, nbin)
 
     AXY = zeros(Float64, 3, 3)
     AxYy = zeros(Float64, 6, 6)
+    Axy_ind = zeros(Float64, 3, 3)
 
     sXY = zeros(Float64, 2)
     sxYy = zeros(Float64, nbin, 3)
+    sxy_ind = zeros(Float64, nbin, 2)
 
     bXY = zeros(Float64, 3)
     bxYy = zeros(Float64, nbin, 6)
+    bxy_ind = zeros(Float64, nbin, 3)
 
     SigmaXY = zeros(Float64, 3)
     SigmaxYy = zeros(Float64, nbin, 6)
+    Sigmaxy_ind = zeros(Float64, nbin, 3)
 
     Sigma22 = zeros(Float64, 2, 2)
 
@@ -35,16 +40,19 @@ function empties(n, nbin, naid, ncat)
     finalmu = zeros(Float64, ncat)
     finalsigma = zeros(Float64, ncat, ncat)
 
-    (Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+    (Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
 end
 
-function prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
+function prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
     AXY[1, 1] = -2kappa
     AxYy[1, 1] = -2kappa
+    Axy_ind[1, 1] = -2kappa
     sXY[1] = sqrt(P * (1 - P))
     sxYy[:, 1] .= sqrt.(p .* (1.0 .- p))
+    sxy_ind[:, 1] .= sqrt.(p .* (1.0 .- p))
     bXY[1] = -sXY[1] ^ 2
     bxYy[:, 1] .= -sxYy[:, 1] .^ 2
+    bxy_ind[:, 1] .= -sxy_ind[:, 1] .^ 2
 end
 
 function getEY(kappa, eta, R0, P, f)
@@ -53,6 +61,10 @@ end
 
 function fillEy!(kappa, eta, R0, f, EY, p, Ey)
     Ey .= p * (kappa * f + R0 * EY) / (kappa + eta + R0 * EY)
+end
+
+function fillEy_ind!(kappa, eta, R0, p, f, Ey_ind)
+    @. Ey_ind = (-(kappa + eta - R0 * p) + sqrt((kappa + eta - R0 * p) ^ 2 - 4 * R0 * (-kappa * p * f))) / (2 * R0)
 end
 
 function fillAXY!(kappa, eta, R0, EY, P, AXY)
@@ -82,6 +94,10 @@ function fillsxYy!(EY, Ey, nbin, sxYy)
     sxYy[:, 3] .= sqrt.(Ey .* (1.0 .- Ey))
 end
 
+function fillsxy_ind!(Ey, sxy_ind)
+    sxy_ind[:, 2] .= sqrt.(Ey .* (1.0 .- Ey))
+end
+
 function fillbXY!(sXY, bXY)
     bXY[2] = -sXY[1] * sXY[2]
     bXY[3] = -sXY[2] ^ 2
@@ -93,6 +109,11 @@ function fillbxYy!(sxYy, bxYy)
     bxYy[:, 4] .= -sxYy[:, 2] .^ 2
     bxYy[:, 5] .= -sxYy[:, 2] .* sxYy[:, 3]
     bxYy[:, 6] .= -sxYy[:, 3] .^ 2
+end
+
+function fillbxy_ind!(sxy_ind, bxy_ind)
+    bxy_ind[:, 2] .= -sxy_ind[:, 1] .* sxy_ind[:, 2]
+    bxy_ind[:, 3] .= -sxy_ind[:, 2] .^ 2
 end
 
 function fillSigmaXY!(AXY, bXY, SigmaXY)
@@ -120,6 +141,28 @@ function fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
     end
 end
 
+function fillAxy_ind_i!(i, R0, p, Ey_ind, Axy_ind)
+    Axy_ind[2, 1] = R0 * Ey_ind[i]
+    Axy_ind[2, 2] = -2kappa - eta + R0 * (p[i] - 2 * Ey_ind[i])
+    Axy_ind[3, 2] = 2R0 * Ey_ind[i]
+    Axy_ind[3, 3] = -2kappa - 2 * eta + 2 * R0 * (p[i] - 2 * Ey_ind[i])
+end
+
+function getSigmaxy_ind_i!(i, Axy_ind, bxy_ind, Sigmaxy_ind)
+    Sigmaxy_ind[i, :] .= Axy_ind \ bxy_ind[i, :]
+end
+
+function fillSigmaxy_ind!(i, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+    fillAxy_ind_i!(i, R0, p, Ey_ind, Axy_ind)
+    getSigmaxy_ind_i!(i, Axy_ind, bxy_ind, Sigmaxy_ind)
+end
+
+function fillSigmaxy_indloop!(nbin, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+    for i in 1:nbin
+        fillSigmaxy_ind!(i, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
+    end
+end
+
 function fillYcond!(EY, SigmaXY, X, P, Ycond)
     @. Ycond = EY + (SigmaXY[2] / SigmaXY[1]) * (X - P)
 end
@@ -143,8 +186,8 @@ function getz(bin_i, Ey, Sigma12, Sigma22, x_i, p, Y_i, Ycond_i)
 end
 
 function checkz!(z, i)
-    if z[i] < 1e-16 z[i] = 1e-16
-    elseif z[i] > 1-1e-16 z[i] = 1-1e-16
+    if z[i] < 1.0e-16 z[i] = 1.0e-16
+    elseif z[i] > 1.0-1.0e-16 z[i] = 1.0-1.0e-16
     end
 end
 
@@ -201,28 +244,28 @@ function fillfinalsigmaloop!(naid, probs, finalsigma)
     end
 end
 
-function getlik1(finalmu, finalsigma, Ts)
+function getlik(finalmu, finalsigma, Ts)
     llik, _ = log.(MVN.mvnormcdf(D.MultivariateNormal(finalmu, finalsigma), Ts .- 0.5, Ts .+ 0.5))
     llik
 end
 
-function getlik2(Y, Ycond, SigmaXY)
-   sum(D.logpdf.(D.Normal.(Ycond, SigmaXY[3] - (SigmaXY[2] / SigmaXY[1]) * SigmaXY[2]), Y))
-end
-
 function likbody!(eta, R0,
             n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-            Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+            Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
     EY = getEY(kappa, eta, R0, P, f)
     fillEy!(kappa, eta, R0, f, EY, p, Ey)
+    fillEy_ind!(kappa, eta, R0, p, f, Ey_ind)
     fillAXY!(kappa, eta, R0, EY, P, AXY)
     fillAxYy!(kappa, eta, R0, EY, P, AxYy)
     fillsXY!(EY, sXY)
     fillsxYy!(EY, Ey, nbin, sxYy)
+    fillsxy_ind!(Ey, sxy_ind)
     fillbXY!(sXY, bXY)
     fillbxYy!(sxYy, bxYy)
+    fillbxy_ind!(sxy_ind, bxy_ind)
     fillSigmaXY!(AXY, bXY, SigmaXY)
     fillSigmaxYyloop!(nbin, R0, p, Ey, AxYy, bxYy, SigmaxYy)
+    fillSigmaxy_indloop!(nbin, R0, p, Ey_ind, Axy_ind, bxy_ind, Sigmaxy_ind)
     fillYcond!(EY, SigmaXY, X, P, Ycond)
     fillSigma22!(SigmaXY, Sigma22)
     fillzloop!(n, bin, aid, SigmaxYy, Sigma22, Sigma12, Ey, x, p, Y, Ycond, z)
@@ -230,8 +273,7 @@ function likbody!(eta, R0,
     pbloop!(naid, s, ncat, theta, probs)
     fillfinalmu!(probs, finalmu)
     fillfinalsigmaloop!(naid, probs, finalsigma)
-    # getlik1(finalmu, finalsigma, Ts) + getlik2(Y, Ycond, SigmaXY)
-    getlik1(finalmu, finalsigma, Ts)
+    getlik(finalmu, finalsigma, Ts)
 end
 
 function loaddata(cme, ncat, path)
@@ -287,8 +329,8 @@ end
 function main(cme, m, ncat, path)
     n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, mu, phi, p, s, X, Y = loaddata(cme, ncat, path)
 
-    Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
-    prefill!(kappa, P, p, AXY, AxYy, sXY, sxYy, bXY, bxYy)
+    Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma = empties(n, nbin, naid, ncat)
+    prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
     T0seq = log.(1.0 .- exp.(-makeseq(0.0, 5.0, m)))
     Pbdseq = makeseq(-25.0, 0.0, m)
@@ -304,7 +346,7 @@ function main(cme, m, ncat, path)
         try
             llik[i, j] = likbody!(1.0e14exp(etamat[i, j]), 1.0e14exp(Pbdseq[j]) / P,
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
-                Ey, AXY, AxYy, sXY, sxYy, bXY, bxYy, SigmaXY, SigmaxYy, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
+                Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, theta, probs, finalmu, finalsigma)
         catch
         end
     end

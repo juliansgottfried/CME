@@ -445,6 +445,10 @@ p1 / p2 &
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
 
+
+
+
+
 writesimdf <- function(idx, i) {
     xdf <- read_csv(paste0("simulations/x_", idx, "_", i, ".csv"), col_names = F)
     ydf <- read_csv(paste0("simulations/y_", idx, "_", i, ".csv"), col_names = F)
@@ -487,5 +491,23 @@ for (idx in 1:10) {
         writesimdf(idx, i)
     }
 }
-write_csv(data.frame(X = unlist(lapply(str_split(list.files("simdfs"), "_"), \(x) paste0(x[[1]], "_", x[[2]])))),
+write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs"), "_"), \(x) paste0(x[[1]], "_", x[[2]]))))),
           "simnames.csv", col_names = F)
+
+bds <- exp(seq(from = -23, to = -14, length.out = 10))
+retrodict <- NULL
+for (idx in 1:10) {
+    for (i in 1:10) {
+        retrodict <- rbind(retrodict, 
+                           read_csv(paste0("simprofiles/sim", idx, "_rep", i, ".csv"), col_names = F) |> 
+                               mutate(idx = idx, i = i, bd = bds[idx], class = c("l", "m", "u")) |> 
+                               select(hat = X2, class, bd, idx, i))
+    }
+}
+retrodict |> 
+    pivot_wider(id_cols = c(idx, i, bd), names_from = "class", values_from = "hat") |> 
+    filter(u < -1) |> 
+    ggplot(aes(x = log(bd), y = m)) +
+    geom_point() +
+    geom_linerange(aes(ymin = l, ymax = u)) +
+    theme_classic()
