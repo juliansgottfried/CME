@@ -328,8 +328,8 @@ retrodict |>
 
 
 lenseq <- 100
-bds <- exp(seq(from = -35, -15, length.out = lenseq))
-etas <- bds
+bds <- exp(seq(from = -30, -15, length.out = lenseq))
+etas <- bds * dat$P
 simp0 <- matrix(NA, nrow = lenseq, ncol = lenseq)
 for (i in 1:lenseq) {
     for (j in 1:lenseq) {
@@ -342,7 +342,21 @@ for (i in 1:lenseq) {
 data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
     mutate(eta = as.numeric(str_remove(eta, "X"))) |> 
     mutate(eta = etas[eta]) |> 
+    mutate(pointer = bd * dat$P, thresh = bd * dat$P + 1 - eta < 1) |> 
     ggplot(aes(x = log(bd), y = log(eta), fill = value)) +
     geom_tile() +
-    scale_fill_viridis_c(option = 3) +
-    theme_classic()
+    # geom_line(aes(y = log(pointer)), color = "red", linetype = 1, linewidth = 1, lineend = "square") +
+    # scale_fill_viridis_c(option = 16, direction = -1,
+    #                      name = "chance of\nno infection") +
+    scale_fill_gradient(low = "white", high = "black",
+                         name = "chance of\nno infection") +
+    labs(x = bquote(log~frac(beta,delta)),
+         y = bquote(log~eta)) +
+    theme_classic() +
+    theme_classic() +
+    coord_equal() +
+    theme(legend.text = element_text(size = 11, family = "mono"),
+          text = element_text(size = 12, family = "mono"),
+          title = element_text(size = 14, family = "mono"),
+          axis.title.y = element_text(angle = 0, vjust = 0.5),
+          axis.title.x = element_text(angle = 0))
