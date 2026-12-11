@@ -12,14 +12,14 @@ Nt = 1.0e14
 m = κ / Nt
 π = 0.04545593
 # bd = exp.(helper.makeseq(-25, log(1 / sum(xbar)), 10))
-bd = exp.(helper.makeseq(-25, -14, 10))
+bd = exp.(helper.makeseq(-24, -14, 10))
 η = 1.0e-8 .+ sum(xbar) .* bd
 # sum(xbar) .* bd .+ 1 .- η
 
 for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η[idx]) end
 
 #=
-p = (S, xbar, m, Nt, π, bd[10], η[10])
+p = (S, xbar, m, Nt, π, bd[2], η[2])
 
 x0 = xbar
 y0 = zeros(Float64, S)
