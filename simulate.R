@@ -324,3 +324,25 @@ retrodict |>
     geom_point() +
     geom_linerange(aes(ymin = l, ymax = u)) +
     theme_classic()
+
+
+
+lenseq <- 100
+bds <- exp(seq(from = -35, -15, length.out = lenseq))
+etas <- bds
+simp0 <- matrix(NA, nrow = lenseq, ncol = lenseq)
+for (i in 1:lenseq) {
+    for (j in 1:lenseq) {
+        print(paste(i, j))
+        tryCatch(
+            {simp0[i, j] <- max(runner(bds[i], etas[j], 2)[1] / 42, 0)},
+            error = function(msg) {return(NA)})
+    }
+}
+data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
+    mutate(eta = as.numeric(str_remove(eta, "X"))) |> 
+    mutate(eta = etas[eta]) |> 
+    ggplot(aes(x = log(bd), y = log(eta), fill = value)) +
+    geom_tile() +
+    scale_fill_viridis_c(option = 3) +
+    theme_classic()
