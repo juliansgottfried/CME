@@ -3,23 +3,23 @@ module helper
 import StochasticDiffEq as SDE
 import DelimitedFiles as DF
 
-μx(x, xbar, κ) = @. κ * (xbar - x)
-μy(x, y, Y, xbar, κ, π, R0, η) = @. κ * (xbar * π - y) - η * y + R0 * Y * (x - y)
+μx(x, xbar, m) = @. m * (xbar - x)
+μy(x, y, Y, xbar, m, π, bd, η) = @. m * (xbar * π - y) - η * y + bd * Y * (x - y)
 
-σxx(x) = @. 2x * (1 - x)
-σyy(y) = @. 2y * (1 - y)
-σxy(x, y) = @. 2y * (1 - x)
+σ2xx(x, Nt) = @. 2x * (1 - x) / Nt
+σ2yy(y, Nt) = @. 2y * (1 - y) / Nt
+σ2xy(x, y, Nt) = @. 2y * (1 - x) / Nt
 
 function load(u, S)
     (u[1:2:2S], u[2:2:2S])
 end
 
 function f!(du, u, p, t)
-    S, xbar, κ, π, R0, η = values(p)
+    S, xbar, m, Nt, π, bd, η = values(p)
     x, y = load(u, S)
     Y = sum(y)
-    du[1:2:2S] .= μx(x, xbar, κ)
-    du[2:2:2S] .= μy(x, y, Y, xbar, κ, π, R0, η)
+    du[1:2:2S] .= μx(x, xbar, m)
+    du[2:2:2S] .= μy(x, y, Y, xbar, m, π, bd, η)
 end
 
 function gloop!(du, S, s11, s22, s12)
@@ -27,14 +27,14 @@ function gloop!(du, S, s11, s22, s12)
         idx = 2(i - 1)
         du[idx .+ (1:2), idx + 1] .= [s11[i]; s12[i]]
         du[idx .+ (1:2), idx + 2] .= [s12[i]; s22[i]]
-        @views du[idx .+ (1:2), idx .+ (1:2)] .= real.(sqrt(du[idx .+ (1:2), idx .+ (1:2)]))
+        @views du[idx .+ (1:2), idx .+ (1:2)] .= abs.(sqrt(du[idx .+ (1:2), idx .+ (1:2)]))
     end    
 end
 
 function g!(du, u, p, t)
-    S, __ = values(p)
+    S, xbar, m, Nt, π, bd, η = values(p)
     x, y = load(u, S)
-    gloop!(du, S, σxx(x), σyy(y), σxy(x, y))
+    gloop!(du, S, σ2xx(x, Nt), σ2yy(y, Nt), σ2xy(x, y, Nt))
 end
 
 function setA(S)
@@ -63,26 +63,19 @@ function getsol(sol, S)
     (outx, outy)
 end
 
-function gettime(sol, J)
-    T = size(sol.t)[1]
+function gettime(T, J)
     stepper = div(T, J) == 0 ? 1 : div(T, J)
     min(div(T, 2), J):stepper:T
 end
 
-function runner(i, S, xbar, κ, π, R0s, η)
-    p = (S, xbar, κ, π, R0s[i], η)
+function makeseq(init, final, m)
+    dseq = (final - init) / m
+    seq = init:dseq:final
+    if length(seq) != m seq = (init + dseq):dseq:final end
+    seq
+end
 
-    x0 = xbar
-    y0 = zeros(Float64, S)
-    u0 = makeu0(x0, y0)
-
-    prob = SDE.SDEProblem(helper.f!, helper.g!,
-        u0, (0.0, 1.0), p, noise_rate_prototype = setA(S))
-    sol = SDE.solve(prob, SDE.ImplicitEM())
-
-    outx, outy = helper.getsol(sol, S)
-    timeidx = helper.gettime(sol, 42)
-
+function runner(i)
     DF.writedlm("simulations/x_$i.csv", outx[timeidx, :], ',')
     DF.writedlm("simulations/y_$i.csv", outy[timeidx, :], ',')
 end
