@@ -400,3 +400,25 @@ for (idx in 1:10) {
 write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small_full"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
           "simnames_small_full.csv", col_names = F)
 
+bds_small_full <- exp(seq(from = -10, to = 0, length.out = 10))
+retrodict <- NULL
+for (i in 1:10) {
+    for (j in 1:20) {
+        tryCatch({
+            retrodict <- rbind(retrodict, 
+                               read_csv(paste0("simprofiles_small_full/sim_", i, "_", j, ".csv"), col_names = F) |> 
+                                   mutate(idx = i, rep = j, bd = bds_small_full[i], class = c("l", "m", "u")) |> 
+                                   select(hat = X1, class, bd, idx, rep))
+        },
+        error = function(msg) {return(NA)})
+    }
+}
+retrodict |> 
+    pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
+    filter(log(l) > -14) |> 
+    ggplot(aes(x = log(bd), y = log(m))) +
+    geom_point() +
+    geom_abline() +
+    geom_linerange(aes(ymin = log(l), ymax = log(u))) +
+    theme_classic()
+

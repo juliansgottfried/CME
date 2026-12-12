@@ -11,13 +11,12 @@ S = size(xbar)[1]
 Nt = 1.0e6
 m = κ / Nt
 π = 0.04545593
-bd = exp.(helper.makeseq(-10, 0, 10))
+bd = exp.(helper.makeseq(-4, log(2), 10))
 η = 0.5
 
 for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
 
-#=
-p = (S, xbar, m, Nt, π, bd[1], η)
+p = (S, xbar, m, Nt, π, bd[2], η)
 
 x0 = xbar
 y0 = zeros(Float64, S)
@@ -44,4 +43,3 @@ timeidx = helper.gettime(sum(removeidx), 42)
 Plots.plot(outx[timeidx, :], color = :black, label = false)
 Plots.plot(outy[timeidx, :], color = :black, label = false)
 Plots.plot(outz[timeidx, :], color = :black, label = false)
-=#

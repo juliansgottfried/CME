@@ -98,8 +98,8 @@ function runner(idx, S, xbar, m, Nt, π, bd, η)
 
         timeidx = gettime(sum(removeidx), 42)
 
-        DF.writedlm("simulations/x_$(idx)_$i.csv", outx[timeidx, :], ',')
-        DF.writedlm("simulations/y_$(idx)_$i.csv", outy[timeidx, :], ',')
+        DF.writedlm("small_full_simulations/x_$(idx)_$i.csv", outx[timeidx, :], ',')
+        DF.writedlm("small_full_simulations/y_$(idx)_$i.csv", outy[timeidx, :], ',')
     end
 end
 
