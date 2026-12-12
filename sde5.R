@@ -77,6 +77,7 @@ create_dat <- function(cme) {
          kappa = kappa,
          P = sum(p),
          f = pimeans[cme],
+         R = all$R,
          stat = all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat),
          # T0 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 0),
          # T1 = sum(all |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat) == 1),

@@ -316,10 +316,16 @@ function likbody!(eta, R0,
 end
 
 function loaddata(cme, ncat, path)
+    df1 = DF.readdlm("$path/dfs/c4_1.csv", ',')
+    dfn = DF.readdlm("$path/dfs/c4_n.csv", ',')
+    dfnaid = DF.readdlm("$path/dfs/c4_naid.csv", ',')
+    dfnbin = DF.readdlm("$path/dfs/c4_nbin.csv", ',')
+    #=
     df1 = DF.readdlm("$path/dfs/$(cme)_1.csv", ',')
     dfn = DF.readdlm("$path/dfs/$(cme)_n.csv", ',')
     dfnaid = DF.readdlm("$path/dfs/$(cme)_naid.csv", ',')
     dfnbin = DF.readdlm("$path/dfs/$(cme)_nbin.csv", ',')
+    =#
     dfncat = DF.readdlm("$path/dfs/$(cme)_ncat.csv", ',')
 
     n = trunc(Int, df1[1])
@@ -393,11 +399,11 @@ function main(cme, m, ncat, path)
     end
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
-    profiles_ind = [profile(llik_ind, T0seq, 1) profile(llik_ind, Pbdseq, 2) profile(llik_ind, etamat, 0)]
-    lliks = [maximum(llik), maximum(llik_ind)]
-    # DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
+    # profiles_ind = [profile(llik_ind, T0seq, 1) profile(llik_ind, Pbdseq, 2) profile(llik_ind, etamat, 0)]
+    # lliks = [maximum(llik), maximum(llik_ind)]
+    DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
     # DF.writedlm("$path/lik/$cme.csv", lliks, ',')
-    (profiles, profiles_ind, lliks)
+    # (profiles, profiles_ind, lliks)
 end
 
 end

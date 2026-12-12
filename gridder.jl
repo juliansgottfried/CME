@@ -11,15 +11,6 @@ addprocs(SlurmManager())
 # 1:201
 # 202:402
 # 403:603
-pmap(1:100) do i
+pmap(1:200) do i
     fs.main(cme[i], 500, 5, path)
 end
-
-path = "."
-include("$path/helpgridder.jl")
-import DelimitedFiles as DF
-cme = DF.readdlm("$path/cmes.csv", ',')[:, 1]
-ret = fs.main("c4", 200, 5, path)
-ret[1]
-ret[2]
-ret[3]

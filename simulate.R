@@ -5,6 +5,9 @@ library(ggnewscale)
 runner <- function(real_bd, real_eta, ncat) {
     P = dat$P
     
+    # real_bd <- c4bd
+    # real_eta <- c4eta
+    
     R0 = 1e14 * real_bd
     eta = 1e14 * real_eta
 
@@ -108,6 +111,9 @@ runner <- function(real_bd, real_eta, ncat) {
         } else if (z[i] > 1-1e-16) z[i] = 1-1e-16
     }
 
+    # plot((table(factor(rnbinom(length(z), mu = dat$mu * z, size = dat$phi), levels = 0:100))))
+    # plot((table(factor(dat$R, levels = 0:100))))
+    
     thetac <- rep(0, dat$n)
     thetac <- 1 - exp(dat$phi * (log(dat$phi) - log(dat$mu * z + dat$phi)))
     
@@ -167,6 +173,7 @@ runner <- function(real_bd, real_eta, ncat) {
     #                      sigma = pmn_sigma)[[1]]) + sum(dnorm(dat$Y, Ycondmu, Ycondvar, log = T)),
     #      pmn_mu)
     pmn_mu
+    mvtnorm::rmvnorm(1, pmn_mu, pmn_sigma)
 }
 
 profilefiles <- list.files("profiles_R0_T0_bd_eta", full.names = T)
@@ -360,3 +367,37 @@ data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
           title = element_text(size = 14, family = "mono"),
           axis.title.y = element_text(angle = 0, vjust = 0.5),
           axis.title.x = element_text(angle = 0))
+
+
+lenseq <- 10
+reps <- 20
+bds <- exp(seq(from = -19, -12, length.out = lenseq))
+sims <- matrix(NA, nrow = lenseq * reps, ncol = 7)
+for (i in 0:(lenseq - 1)) {
+    print(i)
+    for (j in 0:(reps - 1)) {
+        tryCatch({
+            eta <- c4eta - c4bd * dat$P + bds[i + 1] * dat$P
+            simmed <- sapply(as.numeric(round(runner(bds[i + 1], eta, 5), 0)), \(x) max(0, x))
+            while (sum(simmed) == simmed[1]) simmed <- sapply(as.numeric(round(runner(bds[i + 1], eta, 5), 0)), \(x) max(0, x))
+            sims[1 + reps * i + j, 1:5] <- simmed
+            sims[1 + reps * i + j, 6] <- i + 1
+            sims[1 + reps * i + j, 7] <- j + 1
+            },
+            error = function(msg) {return(NA)})
+    }
+}
+
+for (i in 1:lenseq) {
+    print(i)
+    for (j in 0:(reps - 1)) {
+        write_csv(data.frame(X = c(sims[reps * (i - 1) + j + 1, 1:5], rep(0, 20))), paste0("simdfs/sim_", i, "_", j + 1, "_ncat.csv"), col_names = F)
+    }
+}
+simnames <- c()
+for (i in 1:lenseq) {
+    for (j in 0:(reps - 1)) {
+        simnames <- c(simnames, paste0("sim_", i, "_", j + 1))
+    }
+}
+write_csv(data.frame(X = simnames), "simnames.csv", col_names = F)
