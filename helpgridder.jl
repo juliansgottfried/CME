@@ -316,16 +316,17 @@ function likbody!(eta, R0,
 end
 
 function loaddata(cme, ncat, path)
+    #=
     df1 = DF.readdlm("$path/dfs/c4_1.csv", ',')
     dfn = DF.readdlm("$path/dfs/c4_n.csv", ',')
     dfnaid = DF.readdlm("$path/dfs/c4_naid.csv", ',')
     dfnbin = DF.readdlm("$path/dfs/c4_nbin.csv", ',')
-    #=
+    =#
+
     df1 = DF.readdlm("$path/dfs/$(cme)_1.csv", ',')
     dfn = DF.readdlm("$path/dfs/$(cme)_n.csv", ',')
     dfnaid = DF.readdlm("$path/dfs/$(cme)_naid.csv", ',')
     dfnbin = DF.readdlm("$path/dfs/$(cme)_nbin.csv", ',')
-    =#
     dfncat = DF.readdlm("$path/dfs/$(cme)_ncat.csv", ',')
 
     n = trunc(Int, df1[1])
@@ -377,6 +378,23 @@ function main(cme, m, ncat, path)
     Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
+    bdseq = exp.(makeseq(-15, log(10), m))
+    etaseq = exp.(makeseq(-15, 0, m))
+
+    llik = ones(Float64, m, m) .* -Inf
+    for i in eachindex(bdseq), j in eachindex(etaseq)
+        try
+            ret = likbody!(1.0e6etaseq[j], 1.0e6bdseq[i],
+                n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
+                Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind)
+            llik[i, j] = ret[1]
+        catch
+        end
+    end
+
+    profiles = [profile(llik, bdseq, 1) profile(llik, etaseq, 2)]
+
+    #=
     T0seq = log.(1.0 .- exp.(-makeseq(0.0, 5.0, m)))
     Pbdseq = makeseq(-25.0, 0.0, m)
 
@@ -400,6 +418,8 @@ function main(cme, m, ncat, path)
 
     profiles = [profile(llik, T0seq, 1) profile(llik, Pbdseq, 2) profile(llik, etamat, 0)]
     # profiles_ind = [profile(llik_ind, T0seq, 1) profile(llik_ind, Pbdseq, 2) profile(llik_ind, etamat, 0)]
+    =#
+
     # lliks = [maximum(llik), maximum(llik_ind)]
     DF.writedlm("$path/profiles/$cme.csv", profiles, ',')
     # DF.writedlm("$path/lik/$cme.csv", lliks, ',')

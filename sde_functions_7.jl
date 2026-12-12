@@ -77,9 +77,9 @@ function runner(idx, S, xbar, m, Nt, π, bd, η)
     u0 = makeu0(x0, y0)
 
     prob = SDE.SDEProblem(f!, g!,
-        u0, (0.0, Nt / 10.0), p, noise_rate_prototype = setA(S))
+        u0, (0.0, 100000.0), p, noise_rate_prototype = setA(S))
 
-    for i in 1:10
+    for i in 1:20
         println("$idx, $i")
 
         sol = SDE.solve(prob, SDE.ImplicitEM(),
@@ -96,7 +96,7 @@ function runner(idx, S, xbar, m, Nt, π, bd, η)
         outy = outy[removeidx, :]
         # outz = outz[removeidx, :]
 
-        timeidx = helper.gettime(sum(removeidx), 42)
+        timeidx = gettime(sum(removeidx), 42)
 
         DF.writedlm("simulations/x_$(idx)_$i.csv", outx[timeidx, :], ',')
         DF.writedlm("simulations/y_$(idx)_$i.csv", outy[timeidx, :], ',')

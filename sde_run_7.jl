@@ -1,34 +1,32 @@
-# import StochasticDiffEq as SDE
-# import DiffEqCallbacks as CB
+import StochasticDiffEq as SDE
+import DiffEqCallbacks as CB
 import DelimitedFiles as DF
-# import Plots
+import Plots
 
 include("sde_functions_7.jl")
 
 xbar = DF.readdlm("xbar.csv", ',')
 S = size(xbar)[1]
 κ = 117.4945
-Nt = 1.0e14
+Nt = 1.0e6
 m = κ / Nt
 π = 0.04545593
-# bd = exp.(helper.makeseq(-25, log(1 / sum(xbar)), 10))
-bd = exp.(helper.makeseq(-24, -14, 10))
-η = 1.0e-8 .+ sum(xbar) .* bd
-# sum(xbar) .* bd .+ 1 .- η
+bd = exp.(helper.makeseq(-10, 0, 10))
+η = 0.5
 
-for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η[idx]) end
+for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
 
 #=
-p = (S, xbar, m, Nt, π, bd[2], η[2])
+p = (S, xbar, m, Nt, π, bd[1], η)
 
 x0 = xbar
 y0 = zeros(Float64, S)
 u0 = helper.makeu0(x0, y0)
 
 prob = SDE.SDEProblem(helper.f!, helper.g!,
-    u0, (0.0, Nt / 10.0), p, noise_rate_prototype = helper.setA(S))
+    u0, (0.0, 100000.0), p, noise_rate_prototype = helper.setA(S))
 sol = SDE.solve(prob, SDE.ImplicitEM(),
-     callback = CB.PositiveDomain())
+    callback = CB.PositiveDomain())
 
 outx, outy = helper.getsol(sol, S)
 outz = outy ./ outx

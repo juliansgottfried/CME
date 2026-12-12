@@ -269,71 +269,6 @@ p1 / p2 &
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
 
-writesimdf <- function(idx, i) {
-    xdf <- read_csv(paste0("simulations/x_", idx, "_", i, ".csv"), col_names = F)
-    ydf <- read_csv(paste0("simulations/y_", idx, "_", i, ".csv"), col_names = F)
-    xdf <- xdf |> mutate(aid = 1:42) |> 
-        pivot_longer(-aid, names_to = "bin", values_to = "x") |> 
-        mutate(bin = as.numeric(str_remove(bin, "X")))
-    ydf <- ydf |> mutate(aid = 1:42) |> 
-        pivot_longer(-aid, names_to = "bin", values_to = "y") |> 
-        mutate(bin = as.numeric(str_remove(bin, "X")))
-    xdf$y <- ydf$y
-    xdf$z <- xdf$y / xdf$x
-    simdf <- xdf |> left_join(data.frame(mu = dat$mu, 
-                                phi = dat$phi, 
-                                bin = dat$bin, 
-                                aid = dat$aid), 
-                     by = c("aid", "bin")) |> 
-        na.omit() |> 
-        left_join(data.frame(p = dat$p, bin = 1:dat$nbin), by = "bin") |> 
-        group_by(aid) |> 
-        mutate(X = sum(x), Y = sum(y)) |> ungroup()
-    simdf$R <- rnbinom(dat$n, mu = simdf$mu * simdf$z, size = simdf$phi)
-    simTs <- simdf |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat)
-    simTs <- as.numeric(table(factor(simTs, levels = 0:24)))
-    
-    write_csv(data.frame(X1 = c(dat$n, dat$nbin, dat$naid, dat$kappa, dat$P, dat$f)),
-              paste0("simdfs/sim", idx, "_rep", i, "_1.csv"), col_names = F)
-    write_csv(data.frame(X1 = dat$bin, X2 = simdf$x, X3 = dat$mu, X4 = dat$phi, X5 = dat$aid),
-              paste0("simdfs/sim", idx, "_rep", i, "_n.csv"), col_names = F)
-    write_csv(data.frame(X1 = dat$p),
-              paste0("simdfs/sim", idx, "_rep", i, "_nbin.csv"), col_names = F)
-    write_csv(data.frame(X1 = dat$s, 
-                         X2 = simdf |> select(aid, Y) |> arrange(aid) |> distinct() |> pull(Y), 
-                         X3 = simdf |> select(aid, X) |> arrange(aid) |> distinct() |> pull(X)),
-              paste0("simdfs/sim", idx, "_rep", i, "_naid.csv"), col_names = F)
-    write_csv(data.frame(X1 = simTs),
-              paste0("simdfs/sim", idx, "_rep", i, "_ncat.csv"), col_names = F)
-}
-for (idx in 1:10) {
-    for (i in 1:10) {
-        writesimdf(idx, i)
-    }
-}
-write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs"), "_"), \(x) paste0(x[[1]], "_", x[[2]]))))),
-          "simnames.csv", col_names = F)
-
-bds <- exp(seq(from = -23, to = -14, length.out = 10))
-retrodict <- NULL
-for (idx in 1:10) {
-    for (i in 1:10) {
-        retrodict <- rbind(retrodict, 
-                           read_csv(paste0("simprofiles/sim", idx, "_rep", i, ".csv"), col_names = F) |> 
-                               mutate(idx = idx, i = i, bd = bds[idx], class = c("l", "m", "u")) |> 
-                               select(hat = X2, class, bd, idx, i))
-    }
-}
-retrodict |> 
-    pivot_wider(id_cols = c(idx, i, bd), names_from = "class", values_from = "hat") |> 
-    filter(u < -1) |> 
-    ggplot(aes(x = log(bd), y = m)) +
-    geom_point() +
-    geom_linerange(aes(ymin = l, ymax = u)) +
-    theme_classic()
-
-
-
 lenseq <- 100
 bds <- exp(seq(from = -30, -15, length.out = lenseq))
 etas <- bds * dat$P
@@ -401,3 +336,67 @@ for (i in 1:lenseq) {
     }
 }
 write_csv(data.frame(X = simnames), "simnames.csv", col_names = F)
+
+retrodict <- NULL
+for (i in 1:10) {
+    for (j in 1:20) {
+        retrodict <- rbind(retrodict, 
+                           read_csv(paste0("simprofiles/sim_", i, "_", j, ".csv"), col_names = F) |> 
+                               mutate(idx = i, rep = j, bd = log(bds[i]), class = c("l", "m", "u")) |> 
+                               select(hat = X2, class, bd, idx, rep))
+    }
+}
+retrodict |> 
+    pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
+    filter(u < -1) |> 
+    ggplot(aes(x = bd, y = m)) +
+    geom_point() +
+    geom_abline() +
+    geom_linerange(aes(ymin = l, ymax = u)) +
+    theme_classic()
+
+
+writesimdf <- function(idx, i) {
+    xdf <- read_csv(paste0("small_full_simulations/x_", idx, "_", i, ".csv"), col_names = F)
+    ydf <- read_csv(paste0("small_full_simulations/y_", idx, "_", i, ".csv"), col_names = F)
+    xdf <- xdf |> mutate(aid = 1:42) |> 
+        pivot_longer(-aid, names_to = "bin", values_to = "x") |> 
+        mutate(bin = as.numeric(str_remove(bin, "X")))
+    ydf <- ydf |> mutate(aid = 1:42) |> 
+        pivot_longer(-aid, names_to = "bin", values_to = "y") |> 
+        mutate(bin = as.numeric(str_remove(bin, "X")))
+    xdf$y <- ydf$y
+    xdf$z <- xdf$y / xdf$x
+    simdf <- xdf |> left_join(data.frame(mu = dat$mu, 
+                                         phi = dat$phi, 
+                                         bin = dat$bin, 
+                                         aid = dat$aid), 
+                              by = c("aid", "bin")) |> 
+        na.omit() |> 
+        left_join(data.frame(p = dat$p, bin = 1:dat$nbin), by = "bin") |> 
+        group_by(aid) |> 
+        mutate(X = sum(x), Y = sum(y)) |> ungroup()
+    simdf$R <- rnbinom(dat$n, mu = simdf$mu * simdf$z, size = simdf$phi)
+    simTs <- simdf |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat)
+    simTs <- as.numeric(table(factor(simTs, levels = 0:24)))
+    write_csv(data.frame(X1 = c(dat$n, dat$nbin, dat$naid, dat$kappa, dat$P, dat$f)),
+              paste0("simdfs_small_full/sim_", idx, "_", i, "_1.csv"), col_names = F)
+    write_csv(data.frame(X1 = dat$bin, X2 = simdf$x, X3 = dat$mu, X4 = dat$phi, X5 = dat$aid),
+              paste0("simdfs_small_full/sim_", idx, "_", i, "_n.csv"), col_names = F)
+    write_csv(data.frame(X1 = dat$p),
+              paste0("simdfs_small_full/sim_", idx, "_", i, "_nbin.csv"), col_names = F)
+    write_csv(data.frame(X1 = dat$s, 
+                         X2 = simdf |> select(aid, Y) |> arrange(aid) |> distinct() |> pull(Y), 
+                         X3 = simdf |> select(aid, X) |> arrange(aid) |> distinct() |> pull(X)),
+              paste0("simdfs_small_full/sim_", idx, "_", i, "_naid.csv"), col_names = F)
+    write_csv(data.frame(X1 = simTs),
+              paste0("simdfs_small_full/sim_", idx, "_", i, "_ncat.csv"), col_names = F)
+}
+for (idx in 1:10) {
+    for (i in 1:20) {
+        writesimdf(idx, i)
+    }
+}
+write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small_full"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
+          "simnames_small_full.csv", col_names = F)
+
