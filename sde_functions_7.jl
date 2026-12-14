@@ -59,10 +59,8 @@ function getsol(sol, S)
 end
 
 function makeseq(init, final, m)
-    dseq = (final - init) / m
-    seq = init:dseq:final
-    if length(seq) != m seq = (init + dseq):dseq:final end
-    seq
+    dseq = (final - init) / (m - 1)
+    init:dseq:final
 end
 
 function gettime(T, J)

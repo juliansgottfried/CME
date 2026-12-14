@@ -405,16 +405,7 @@ write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small
           "simnames_small_full.csv", col_names = F)
 
 
-bds_small_full <- c(0.01831563888873418,
-                    0.029284840616715383,
-                    0.04682347665600286,
-                    0.07486596887619161,
-                    0.11970305701450572,
-                    0.19139299302082186,
-                    0.306017897045264,
-                    0.48929144078862813,
-                    0.7823271656350226,
-                    1.2508614356794467)
+bds_small_full <- seq(from = 0.5, to = 1.1, length.out = 10)
 retrodict <- NULL
 for (i in 1:10) {
     for (j in 1:20) {
@@ -436,4 +427,5 @@ retrodict |>
     geom_linerange(aes(ymin = log(l), ymax = log(u))) +
     theme_classic()
 
-runner(1, 0.5, 1e6, 5)
+
+plot(sapply(t(runner(1.1, 0.5, 1e6, 20)), \(x) max(x, 0)))

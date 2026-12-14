@@ -8,13 +8,13 @@ include("sde_functions_7.jl")
 xbar = DF.readdlm("xbar.csv", ',')
 S = size(xbar)[1]
 κ = 117.4945
-Nt = 1.0e8
+Nt = 1.0e6
 m = κ / Nt
 π = 0.04545593
-bd = exp.(helper.makeseq(-4, 0, 10))
+bd = helper.makeseq(0.5, 1.1, 10)
 η = 0.5
 
-# for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
+for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
 
 p = (S, xbar, m, Nt, π, bd[1], η)
 
