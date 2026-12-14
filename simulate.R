@@ -2,14 +2,14 @@ library(patchwork)
 library(ggtext)
 library(ggnewscale)
 
-runner <- function(real_bd, real_eta, ncat) {
+runner <- function(real_bd, real_eta, Nt, ncat) {
     P = dat$P
     
     # real_bd <- c4bd
     # real_eta <- c4eta
     
-    R0 = 1e14 * real_bd
-    eta = 1e14 * real_eta
+    R0 = Nt * real_bd
+    eta = Nt * real_eta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
@@ -295,7 +295,6 @@ data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
     labs(x = bquote(log~frac(beta,delta)),
          y = bquote(log~eta)) +
     theme_classic() +
-    theme_classic() +
     coord_equal() +
     theme(legend.text = element_text(size = 11, family = "mono"),
           text = element_text(size = 12, family = "mono"),
@@ -341,19 +340,24 @@ retrodict <- NULL
 for (i in 1:10) {
     for (j in 1:20) {
         retrodict <- rbind(retrodict, 
-                           read_csv(paste0("simprofiles/sim_", i, "_", j, ".csv"), col_names = F) |> 
+                           read_csv(paste0("simprofiles_approx/sim_", i, "_", j, ".csv"), col_names = F) |> 
                                mutate(idx = i, rep = j, bd = log(bds[i]), class = c("l", "m", "u")) |> 
                                select(hat = X2, class, bd, idx, rep))
     }
 }
 retrodict |> 
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
-    filter(u < -1) |> 
-    ggplot(aes(x = bd, y = m)) +
-    geom_point() +
-    geom_abline() +
-    geom_linerange(aes(ymin = l, ymax = u)) +
-    theme_classic()
+    group_by(idx) |> summarize(bd = bd[1], perc = mean(bd > l & bd < u)) |> 
+    ggplot(aes(x = bd, y = perc)) +
+    geom_col(width = 0.78, fill = "#e3fad9", color = "black") +
+    ylim(0, 1) +
+    labs(x = bquote(log~frac(beta,delta)), y = "true value\ncovered") +
+    theme_classic() +
+    theme(legend.text = element_text(size = 11, family = "mono"),
+          text = element_text(size = 12, family = "mono"),
+          title = element_text(size = 14, family = "mono"),
+          axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.75),
+          axis.title.x = element_text(angle = 0))
 
 
 writesimdf <- function(idx, i) {
@@ -400,7 +404,17 @@ for (idx in 1:10) {
 write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small_full"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
           "simnames_small_full.csv", col_names = F)
 
-bds_small_full <- exp(seq(from = -10, to = 0, length.out = 10))
+
+bds_small_full <- c(0.01831563888873418,
+                    0.029284840616715383,
+                    0.04682347665600286,
+                    0.07486596887619161,
+                    0.11970305701450572,
+                    0.19139299302082186,
+                    0.306017897045264,
+                    0.48929144078862813,
+                    0.7823271656350226,
+                    1.2508614356794467)
 retrodict <- NULL
 for (i in 1:10) {
     for (j in 1:20) {
@@ -415,10 +429,11 @@ for (i in 1:10) {
 }
 retrodict |> 
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
-    filter(log(l) > -14) |> 
+    # filter(l > -14) |> 
     ggplot(aes(x = log(bd), y = log(m))) +
     geom_point() +
     geom_abline() +
     geom_linerange(aes(ymin = log(l), ymax = log(u))) +
     theme_classic()
 
+runner(1, 0.5, 1e6, 5)

@@ -8,22 +8,22 @@ include("sde_functions_7.jl")
 xbar = DF.readdlm("xbar.csv", ',')
 S = size(xbar)[1]
 κ = 117.4945
-Nt = 1.0e6
+Nt = 1.0e8
 m = κ / Nt
 π = 0.04545593
-bd = exp.(helper.makeseq(-4, log(2), 10))
+bd = exp.(helper.makeseq(-4, 0, 10))
 η = 0.5
 
-for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
+# for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
 
-p = (S, xbar, m, Nt, π, bd[2], η)
+p = (S, xbar, m, Nt, π, bd[1], η)
 
 x0 = xbar
 y0 = zeros(Float64, S)
 u0 = helper.makeu0(x0, y0)
 
 prob = SDE.SDEProblem(helper.f!, helper.g!,
-    u0, (0.0, 100000.0), p, noise_rate_prototype = helper.setA(S))
+    u0, (0.0, 10000000.0), p, noise_rate_prototype = helper.setA(S))
 sol = SDE.solve(prob, SDE.ImplicitEM(),
     callback = CB.PositiveDomain())
 
