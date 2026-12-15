@@ -420,12 +420,13 @@ for (i in 1:10) {
 }
 retrodict |> 
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
-    # filter(l > -14) |> 
-    ggplot(aes(x = log(bd), y = log(m))) +
+    ggplot(aes(x = bd, y = m)) +
     geom_point() +
     geom_abline() +
-    geom_linerange(aes(ymin = log(l), ymax = log(u))) +
+    geom_linerange(aes(ymin = l, ymax = u)) +
     theme_classic()
 
 
-plot(sapply(t(runner(1.1, 0.5, 1e6, 20)), \(x) max(x, 0)))
+Nt <- 1e6
+# 2 to 4
+plot(sapply(t(runner(1e1/Nt, 1/Nt, Nt, 20)), \(x) max(x, 0)))
