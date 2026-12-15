@@ -379,7 +379,7 @@ function main(cme, m, ncat, path)
     prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
     bdseq = 10.0 .^ makeseq(2, 4, m) ./ 1.0e6
-    etaseq = 10.0 .^ makeseq(2, 4, m) ./ 1.0e6
+    etaseq = 10.0 .^ makeseq(0.5, 1.5, m) ./ 1.0e6
 
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(bdseq), j in eachindex(etaseq)
