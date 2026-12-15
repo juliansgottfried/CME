@@ -3,8 +3,6 @@ library(ggtext)
 library(ggnewscale)
 
 runner <- function(real_bd, real_eta, Nt, ncat) {
-    P = dat$P
-    
     # real_bd <- c4bd
     # real_eta <- c4eta
     
@@ -28,20 +26,20 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     
     z <- rep(0, dat$n)
 
-    EY <- (-(dat$kappa + eta - R0 * P) + sqrt((dat$kappa + eta - R0 * P) ^ 2 - 4 * R0 * (-dat$kappa * P * dat$f))) / (2 * R0)
+    EY <- (-(dat$kappa + eta - R0 * dat$P) + sqrt((dat$kappa + eta - R0 * dat$P) ^ 2 - 4 * R0 * (-dat$kappa * dat$P * dat$f))) / (2 * R0)
     Ey <- dat$p * (dat$kappa * dat$f + R0 * EY) / (dat$kappa + eta + R0 * EY)
     
     AXY[1, 1] = -2 * dat$kappa
     AXY[2, 1] = R0 * EY
-    AXY[2, 2] = -2 * dat$kappa - eta + R0 * (P - 2 * EY)
+    AXY[2, 2] = -2 * dat$kappa - eta + R0 * (dat$P - 2 * EY)
     AXY[3, 2] = 2 * R0 * EY
-    AXY[3, 3] = -2 * dat$kappa - 2 * eta + 2 * R0 * (P - 2 * EY)
+    AXY[3, 3] = -2 * dat$kappa - 2 * eta + 2 * R0 * (dat$P - 2 * EY)
     
     AxYy[1, 1] = -2 * dat$kappa;
-    AxYy[2, 2] = -2 * dat$kappa - eta + R0 * (P - 2 * EY)
+    AxYy[2, 2] = -2 * dat$kappa - eta + R0 * (dat$P - 2 * EY)
     AxYy[3, 1] = R0 * EY
     AxYy[3, 3] = -2 * dat$kappa - eta - R0 * EY
-    AxYy[4, 4] = -2 * dat$kappa - 2 * eta + 2 * R0 * (P - 2 * EY)
+    AxYy[4, 4] = -2 * dat$kappa - 2 * eta + 2 * R0 * (dat$P - 2 * EY)
     AxYy[5, 2] = R0 * EY
     AxYy[5, 5] = -dat$kappa - eta - R0 * EY
     AxYy[6, 3] = 2 * R0 * EY
@@ -53,7 +51,7 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     # Axy[3, 2] = 2 * R0 * EY
     # Axy[3, 3] = -2 * dat$kappa - 2 * eta - 2 * R0 * EY
     
-    sXY <- c(sqrt(P * (1 - P)), 
+    sXY <- c(sqrt(dat$P * (1 - dat$P)), 
              sqrt(EY * (1 - EY)))
     
     sxYy[, 1] = sqrt(dat$p * (1 - dat$p))
@@ -168,12 +166,13 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     # }
     # plot(table(ret))
     # 
-    # list(log(mvtnorm::pmvnorm(lower = datavec - 0.5 - pmn_mu,
-    #                      upper = datavec + 0.5 - pmn_mu,
-    #                      sigma = pmn_sigma)[[1]]) + sum(dnorm(dat$Y, Ycondmu, Ycondvar, log = T)),
-    #      pmn_mu)
-    pmn_mu
+
+    # pmn_mu
     mvtnorm::rmvnorm(1, pmn_mu, pmn_sigma)
+    
+    # log(mvtnorm::pmvnorm(lower = datavec[1:ncat] - 0.5 - pmn_mu,
+    #                           upper = datavec[1:ncat] + 0.5 - pmn_mu,
+    #                           sigma = pmn_sigma)[[1]])
 }
 
 profilefiles <- list.files("profiles_R0_T0_bd_eta", full.names = T)
@@ -405,7 +404,8 @@ write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small
           "simnames_small_full.csv", col_names = F)
 
 
-bds_small_full <- seq(from = 0.5, to = 1.1, length.out = 10)
+Nt <- 1e6
+bds_small_full <- 10 ^ seq(from = 2, to = 4, length.out = 10) / Nt
 retrodict <- NULL
 for (i in 1:10) {
     for (j in 1:20) {
@@ -420,13 +420,11 @@ for (i in 1:10) {
 }
 retrodict |> 
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
-    ggplot(aes(x = bd, y = m)) +
+    filter(log10(l) > -2) |> 
+    ggplot(aes(x = log10(bd), y = log10(m))) +
     geom_point() +
     geom_abline() +
-    geom_linerange(aes(ymin = l, ymax = u)) +
+    geom_linerange(aes(ymin = log10(l), ymax = log10(u))) +
     theme_classic()
 
-
-Nt <- 1e6
-# 2 to 4
-plot(sapply(t(runner(1e1/Nt, 1/Nt, Nt, 20)), \(x) max(x, 0)))
+plot(sapply(t(runner(2.9/Nt, 1/Nt, 1e6, 20)), \(x) max(x, 0)))
