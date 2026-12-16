@@ -11,10 +11,10 @@ S = size(xbar)[1]
 Nt = 1.0e6
 m = κ / Nt
 π = 0.04545593
-bd = 10.0 .^ (helper.makeseq(2, 4, 10)) ./ Nt
-η = 1.0 / Nt
+bd = 10.0 .^ (helper.makeseq(-4, -1, 10))
+η = 0.5bd
 
-for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η) end
+for idx in eachindex(bd) helper.runner(idx, S, xbar, m, Nt, π, bd[idx], η[idx]) end
 
 #=
 p = (S, xbar, m, Nt, π, bd[1], η)
