@@ -378,8 +378,8 @@ function main(cme, m, ncat, path)
     Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
-    bdseq = 10.0 .^ (makeseq(0, 5, m))
-    etaseq = 10.0 .^ (makeseq(5, 7, m))
+    bdseq = 10.0 .^ (makeseq(0, 6, m))
+    etaseq = 10.0 .^ (makeseq(4, 8, m))
 
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(bdseq), j in eachindex(etaseq)
