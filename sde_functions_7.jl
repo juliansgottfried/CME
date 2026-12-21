@@ -4,23 +4,23 @@ import StochasticDiffEq as SDE
 import DiffEqCallbacks as CB
 import DelimitedFiles as DF
 
-μx(x, xbar, m) = @. m * (xbar - x)
-μy(x, y, Y, xbar, m, π, bd, η) = @. m * (xbar * π - y) - η * y + bd * Y * (x - y)
+μx(x, xbar, κ) = @. κ * (xbar - x)
+μy(x, y, Y, xbar, κ, π, Nt_bd, Nt_η) = @. κ * (xbar * π - y) - Nt_η * y + Nt_bd * Y * (x - y)
 
-σ2xx(x, Nt) = @. 2x * (1 - x) / Nt
-σ2yy(y, Nt) = @. 2y * (1 - y) / Nt
-σ2xy(x, y, Nt) = @. 2y * (1 - x) / Nt
+σ2xx(x) = @. 2x * (1 - x)
+σ2yy(y) = @. 2y * (1 - y)
+σ2xy(x, y) = @. 2y * (1 - x)
 
 function load(u, S)
     (u[1:2:2S], u[2:2:2S])
 end
 
 function f!(du, u, p, t)
-    S, xbar, m, Nt, π, bd, η = values(p)
+    S, xbar, κ, π, Nt_bd, Nt_η = values(p)
     x, y = load(u, S)
     Y = sum(y)
-    du[1:2:2S] .= μx(x, xbar, m)
-    du[2:2:2S] .= μy(x, y, Y, xbar, m, π, bd, η)
+    du[1:2:2S] .= μx(x, xbar, κ)
+    du[2:2:2S] .= μy(x, y, Y, xbar, κ, π, Nt_bd, Nt_η)
 end
 
 function gloop!(du, S, s11, s22, s12)
@@ -33,9 +33,9 @@ function gloop!(du, S, s11, s22, s12)
 end
 
 function g!(du, u, p, t)
-    S, xbar, m, Nt, π, bd, η = values(p)
+    S, xbar, κ, π, Nt_bd, Nt_η = values(p)
     x, y = load(u, S)
-    gloop!(du, S, σ2xx(x, Nt), σ2yy(y, Nt), σ2xy(x, y, Nt))
+    gloop!(du, S, σ2xx(x), σ2yy(y), σ2xy(x, y))
 end
 
 function setA(S)
@@ -67,20 +67,20 @@ function gettime(T, J)
     trunc.(Int, makeseq(0.5T, T, J))
 end
 
-function runner(idx, S, xbar, m, Nt, π, bd, η)
-    p = (S, xbar, m, Nt, π, bd, η)
+function runner(idx, J, S, xbar, κ, π, Nt_bd, Nt_η)
+    p = (S, xbar, κ, π, Nt_bd, Nt_η)
 
     x0 = xbar
     y0 = zeros(Float64, S)
     u0 = makeu0(x0, y0)
 
     prob = SDE.SDEProblem(f!, g!,
-        u0, (0.0, 100000.0), p, noise_rate_prototype = setA(S))
-
-    for i in 1:20
+        u0, (0.0, 0.1), p, noise_rate_prototype = setA(S))
+    
+    for i in 1:J
         println("$idx, $i")
 
-        sol = SDE.solve(prob, SDE.ImplicitEM(),
+        sol = SDE.solve(prob, SDE.SOSRA(),
             callback = CB.PositiveDomain())
 
         outx, outy = getsol(sol, S)

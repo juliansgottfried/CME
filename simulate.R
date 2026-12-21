@@ -396,7 +396,7 @@ writesimdf <- function(idx, i) {
               paste0("simdfs_small_full/sim_", idx, "_", i, "_ncat.csv"), col_names = F)
 }
 for (idx in 1:10) {
-    for (i in 1:20) {
+    for (i in 1:1) {
         writesimdf(idx, i)
     }
 }
@@ -420,9 +420,9 @@ for (i in 1:10) {
 }
 retrodict |> 
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
-    # filter(log10(l) > -2) |> 
+    # filter(log10(m) < -4) |> 
     ggplot(aes(x = log10(bd), y = log10(m))) +
-    geom_point() +
+    geom_point(position = "jitter") +
     geom_abline() +
     geom_linerange(aes(ymin = log10(l), ymax = log10(u))) +
     theme_classic()

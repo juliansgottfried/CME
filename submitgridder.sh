@@ -1,7 +1,7 @@
 ml julia
 
 sbatch \
-    --ntasks=200 \
+    --ntasks=1 \
     --cpus-per-task=1 \
     --mem-per-cpu=1G \
     --time=00:35:00 \
