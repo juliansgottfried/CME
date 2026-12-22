@@ -360,8 +360,8 @@ retrodict |>
 
 
 writesimdf <- function(idx, i) {
-    xdf <- read_csv(paste0("small_full_simulations/x_", idx, "_", i, ".csv"), col_names = F)
-    ydf <- read_csv(paste0("small_full_simulations/y_", idx, "_", i, ".csv"), col_names = F)
+    xdf <- read_csv(paste0("sim_mc/x_", idx, "_", i, ".csv"), col_names = F)
+    ydf <- read_csv(paste0("sim_mc/y_", idx, "_", i, ".csv"), col_names = F)
     xdf <- xdf |> mutate(aid = 1:42) |> 
         pivot_longer(-aid, names_to = "bin", values_to = "x") |> 
         mutate(bin = as.numeric(str_remove(bin, "X")))
@@ -370,6 +370,7 @@ writesimdf <- function(idx, i) {
         mutate(bin = as.numeric(str_remove(bin, "X")))
     xdf$y <- ydf$y
     xdf$z <- xdf$y / xdf$x
+    xdf$z[is.na(xdf$z)] <- 0
     simdf <- xdf |> left_join(data.frame(mu = dat$mu, 
                                          phi = dat$phi, 
                                          bin = dat$bin, 
@@ -383,17 +384,17 @@ writesimdf <- function(idx, i) {
     simTs <- simdf |> group_by(aid) |> summarize(stat = sum(R > 0)) |> pull(stat)
     simTs <- as.numeric(table(factor(simTs, levels = 0:24)))
     write_csv(data.frame(X1 = c(dat$n, dat$nbin, dat$naid, dat$kappa, dat$P, dat$f)),
-              paste0("simdfs_small_full/sim_", idx, "_", i, "_1.csv"), col_names = F)
+              paste0("sim_mc_df/sim_", idx, "_", i, "_1.csv"), col_names = F)
     write_csv(data.frame(X1 = dat$bin, X2 = simdf$x, X3 = dat$mu, X4 = dat$phi, X5 = dat$aid),
-              paste0("simdfs_small_full/sim_", idx, "_", i, "_n.csv"), col_names = F)
+              paste0("sim_mc_df/sim_", idx, "_", i, "_n.csv"), col_names = F)
     write_csv(data.frame(X1 = dat$p),
-              paste0("simdfs_small_full/sim_", idx, "_", i, "_nbin.csv"), col_names = F)
+              paste0("sim_mc_df/sim_", idx, "_", i, "_nbin.csv"), col_names = F)
     write_csv(data.frame(X1 = dat$s, 
                          X2 = simdf |> select(aid, Y) |> arrange(aid) |> distinct() |> pull(Y), 
                          X3 = simdf |> select(aid, X) |> arrange(aid) |> distinct() |> pull(X)),
-              paste0("simdfs_small_full/sim_", idx, "_", i, "_naid.csv"), col_names = F)
+              paste0("sim_mc_df/sim_", idx, "_", i, "_naid.csv"), col_names = F)
     write_csv(data.frame(X1 = simTs),
-              paste0("simdfs_small_full/sim_", idx, "_", i, "_ncat.csv"), col_names = F)
+              paste0("sim_mc_df/sim_", idx, "_", i, "_ncat.csv"), col_names = F)
 }
 for (idx in 1:10) {
     for (i in 1:1) {
