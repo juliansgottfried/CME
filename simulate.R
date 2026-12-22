@@ -8,6 +8,9 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     
     R0 = Nt * real_bd
     eta = Nt * real_eta
+    
+    # R0 = real_bd
+    # eta = real_eta
 
     AXY <- matrix(0, nrow = 3, ncol = 3)
     AxYy <- matrix(0, nrow = 6, ncol = 6)
@@ -167,8 +170,8 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     # plot(table(ret))
     # 
 
-    # pmn_mu
-    mvtnorm::rmvnorm(1, pmn_mu, pmn_sigma)
+    pmn_mu
+    # mvtnorm::rmvnorm(1, pmn_mu, pmn_sigma)
     
     # log(mvtnorm::pmvnorm(lower = datavec[1:ncat] - 0.5 - pmn_mu,
     #                           upper = datavec[1:ncat] + 0.5 - pmn_mu,
@@ -276,7 +279,7 @@ for (i in 1:lenseq) {
     for (j in 1:lenseq) {
         print(paste(i, j))
         tryCatch(
-            {simp0[i, j] <- max(runner(bds[i], etas[j], 2)[1] / 42, 0)},
+            {simp0[i, j] <- max(runner(bds[i], etas[j], 1e14, 2)[1] / 42, 0)},
             error = function(msg) {return(NA)})
     }
 }
@@ -427,6 +430,4 @@ retrodict |>
     geom_linerange(aes(ymin = log10(l), ymax = log10(u))) +
     theme_classic()
 
-testbd <- 0.0001
-testbd <- 0.1
-plot(sapply(t(runner(testbd, testbd * 0.5, 1e6, 20)), \(x) max(x, 0)))
+plot(sapply(t(runner(1e-5 * 1e5, 0.5 * 1e5, NA, 20)), \(x) max(x, 0)))
