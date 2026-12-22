@@ -8,8 +8,8 @@ S = size(xbar)[1]
 κ = 117.4945
 Nt = trunc(Int, 1.0e5)
 m = κ / Nt
-βδ = 1.0e-8
-η = 0.9
+βδ = 1.0e-10
+η = 0.5
 
 J = trunc(Int, 1.0e7)
 n = zeros(Int, S, J)
