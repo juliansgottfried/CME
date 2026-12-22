@@ -23,10 +23,10 @@ function run(βδ, idx)
     i = zeros(Int, S, J)
     w = zeros(Float64, S)
     for j in 2:J
-        if j % 10000 == 0 println(j) end
+        if j % 100000 == 0 println(j) end
         n[:, j] .= n[:, j - 1]
         i[:, j] .= i[:, j - 1]
-        FOI = βδ * (sum(n[1:(S - 1), j]) - sum(i[1:(S - 1), j])) * sum(i[1:(S - 1), j]) / Nt
+        FOI = βδ * (sum(n[1:(S - 1), j]) - sum(i[1:(S - 1), j])) * sum(i[1:(S - 1), j]) / (Nt ^ 2)
         if rand() < 1 / (1 + FOI)
             w .= n[:, j] ./ Nt
             death_idx = SB.sample(1:S, SB.Weights(w), 1)[1]
@@ -60,11 +60,11 @@ function run(βδ, idx)
     # z = i[:, plotidx] ./ n[:, plotidx]
     # z[isnan.(z)] .= 0.0
     # Plots.plot(z', label = false)
-    DF.writedlm("sim_mc/x_$idx.csv", n[1:(S - 1), plotidx]' ./ Nt, ',')
-    DF.writedlm("sim_mc/y_$idx.csv", i[1:(S - 1), plotidx]' ./ Nt, ',')
+    DF.writedlm("sim_mc/x_$(idx)_1.csv", n[1:(S - 1), plotidx]' ./ Nt, ',')
+    DF.writedlm("sim_mc/y_$(idx)_1.csv", i[1:(S - 1), plotidx]' ./ Nt, ',')
 end
 
-βδs = 10 .^ makeseq(-10, -6, 10)
+βδs = 10 .^ makeseq(-0.35, -0.045, 10)
 for idx in eachindex(βδs) 
     run(βδs[idx], idx)
 end

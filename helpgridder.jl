@@ -378,13 +378,13 @@ function main(cme, m, ncat, path)
     Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind = empties(n, nbin, naid, ncat)
     prefill!(kappa, P, p, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind)
 
-    bdseq = 10.0 .^ (makeseq(0, 6, m))
-    etaseq = 10.0 .^ (makeseq(4, 8, m))
+    bdseq = 10.0 .^ (makeseq(-0.5, 0.0, m))
+    etaseq = makeseq(0.1, 0.9, m)
 
     llik = ones(Float64, m, m) .* -Inf
     for i in eachindex(bdseq), j in eachindex(etaseq)
         try
-            ret = likbody!(etaseq[j], bdseq[i],
+            ret = likbody!(1.0e5etaseq[j], 1.0e5bdseq[i],
                 n, nbin, naid, ncat, kappa, P, f, Ts, bin, aid, x, X, Y, mu, phi, p, s,
                 Ey, Ey_ind, AXY, AxYy, Axy_ind, sXY, sxYy, sxy_ind, bXY, bxYy, bxy_ind, SigmaXY, SigmaxYy, Sigmaxy_ind, Sigma22, Sigma12, Ycond, z, z_ind, theta, theta_ind, probs, probs_ind, finalmu, finalmu_ind, finalsigma, finalsigma_ind)
             llik[i, j] = ret[1]

@@ -271,7 +271,7 @@ p1 / p2 &
           plot.margin = unit(0.5 * c(1, 1, 1, 1), "cm"),
           plot.title = element_markdown())
 
-lenseq <- 100
+lenseq <- 300
 bds <- exp(seq(from = -30, -15, length.out = lenseq))
 etas <- bds * dat$P
 simp0 <- matrix(NA, nrow = lenseq, ncol = lenseq)
@@ -289,11 +289,12 @@ data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
     mutate(pointer = bd * dat$P, thresh = bd * dat$P + 1 - eta < 1) |> 
     ggplot(aes(x = log(bd), y = log(eta), fill = value)) +
     geom_tile() +
-    # geom_line(aes(y = log(pointer)), color = "red", linetype = 1, linewidth = 1, lineend = "square") +
+    # geom_line(aes(y = log(pointer)), color = "red", alpha = 0.25,
+    #           linetype = 1, linewidth = 1, lineend = "square") +
     # scale_fill_viridis_c(option = 16, direction = -1,
     #                      name = "chance of\nno infection") +
     scale_fill_gradient(low = "white", high = "black",
-                         name = "chance of\nno infection") +
+                         name = "chance of \n0 infections") +
     labs(x = bquote(log~frac(beta,delta)),
          y = bquote(log~eta)) +
     theme_classic() +
@@ -404,9 +405,8 @@ for (idx in 1:10) {
         writesimdf(idx, i)
     }
 }
-write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small_full"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
-          "simnames_small_full.csv", col_names = F)
-
+write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("sim_mc_df"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
+          "simnames_mc.csv", col_names = F)
 
 bds_small_full <- 10 ^ seq(from = 0, to = 6, length.out = 10)
 retrodict <- NULL

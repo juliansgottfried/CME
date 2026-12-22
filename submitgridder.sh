@@ -1,10 +1,10 @@
 ml julia
 
 sbatch \
-    --ntasks=1 \
+    --ntasks=10 \
     --cpus-per-task=1 \
     --mem-per-cpu=1G \
-    --time=02:00:00 \
+    --time=01:00:00 \
     --output=/scratch/users/jgottf/CME/output/%j.out \
     --error=/scratch/users/jgottf/CME/output/%j.out \
     --partition=normal,hns \
