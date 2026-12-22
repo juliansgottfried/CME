@@ -404,11 +404,10 @@ write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("simdfs_small
           "simnames_small_full.csv", col_names = F)
 
 
-Nt <- 1e6
-bds_small_full <- 10 ^ seq(from = 2, to = 4, length.out = 10) / Nt
+bds_small_full <- 10 ^ seq(from = 0, to = 6, length.out = 10)
 retrodict <- NULL
 for (i in 1:10) {
-    for (j in 1:20) {
+    for (j in 1:1) {
         tryCatch({
             retrodict <- rbind(retrodict, 
                                read_csv(paste0("simprofiles_small_full/sim_", i, "_", j, ".csv"), col_names = F) |> 
@@ -422,7 +421,7 @@ retrodict |>
     pivot_wider(id_cols = c(idx, rep, bd), names_from = "class", values_from = "hat") |> 
     # filter(log10(m) < -4) |> 
     ggplot(aes(x = log10(bd), y = log10(m))) +
-    geom_point(position = "jitter") +
+    geom_point() +
     geom_abline() +
     geom_linerange(aes(ymin = log10(l), ymax = log10(u))) +
     theme_classic()
