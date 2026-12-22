@@ -6,9 +6,9 @@ xbar = [xbar; 1.0 - sum(xbar)]
 S = size(xbar)[1]
 π = 0.04545593
 κ = 117.4945
-Nt = trunc(Int, 1.0e4)
+Nt = trunc(Int, 1.0e5)
 m = κ / Nt
-βδ = 0.0
+βδ = 1.0e-8
 η = 0.9
 
 J = trunc(Int, 1.0e7)
@@ -49,9 +49,9 @@ for j in 2:J
     end
 end
 
-plotidx = 1:1000:J
-Plots.plot(n'[plotidx, :], label = false)
-Plots.plot(i'[plotidx, :], label = false)
-z = i ./ n
+plotidx = 1:10000:J
+Plots.plot(n'[plotidx, 1:(S - 1)], label = false)
+Plots.plot(i'[plotidx, 1:(S - 1)], label = false)
+z = i[:, plotidx] ./ n[:, plotidx]
 z[isnan.(z)] .= 0.0
-Plots.plot(z'[plotidx, :], label = false)
+Plots.plot(z', label = false)

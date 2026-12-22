@@ -195,7 +195,7 @@ fadecmes <- profiles |>
     arrange(-m) |> mutate(idx = row_number()) |>
     filter(u < log(0.1)) |> pull(cme)
 
-p1 <- profiles |> 
+p1 <- profiles |>
     left_join(Ps, by = "cme") |>
     mutate(lR0 = log(R0), lbd = log(bd), lPbd = log(bd) + log(P), leta = log(eta)) |> 
     mutate(quant = rep(c("l", "m", "u", "min"), length(profilefiles))) |>
