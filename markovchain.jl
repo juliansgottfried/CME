@@ -6,13 +6,12 @@ xbar = [xbar; 1.0 - sum(xbar)]
 S = size(xbar)[1]
 π = 0.04545593
 κ = 117.4945
-Nt = 2000
+Nt = trunc(Int, 1.0e4)
 m = κ / Nt
-δ = 1 / Nt
-β = 1 / Nt
-death = δ * Nt
+βδ = 0.0
+η = 0.9
 
-J = 100000
+J = trunc(Int, 1.0e7)
 n = zeros(Int, S, J)
 n[:, 1] .= trunc.(Int, xbar .* Nt)
 i = zeros(Int, S, J)
@@ -21,8 +20,8 @@ for j in 2:J
     if j % 1000 == 0 println(j) end
     n[:, j] .= n[:, j - 1]
     i[:, j] .= i[:, j - 1]
-    FOI = β * (sum(n[1:(S - 1), j]) - sum(i[1:(S - 1), j])) * sum(i[1:(S - 1), j]) / Nt
-    if rand() < death / (death + FOI)
+    FOI = βδ * (sum(n[1:(S - 1), j]) - sum(i[1:(S - 1), j])) * sum(i[1:(S - 1), j]) / Nt
+    if rand() < 1 / (1 + FOI)
         w .= n[:, j] ./ Nt
         death_idx = SB.sample(1:S, SB.Weights(w), 1)[1]
         if death_idx < S && rand() < i[death_idx, j] / n[death_idx, j]
@@ -32,13 +31,13 @@ for j in 2:J
         w .= n[:, j] ./ Nt
         if rand() < m
             migrate_idx = SB.sample(1:S, SB.Weights(xbar), 1)[1]
-            if migrate_idx < S && rand() < π
+            if migrate_idx < S && rand() < π && rand() > η
                 i[migrate_idx, j] += 1
             end
             n[migrate_idx, j] += 1
         else
             rep_idx = SB.sample(1:S, SB.Weights(w), 1)[1]
-            if rep_idx < S && rand() < i[rep_idx, j] / n[rep_idx, j]
+            if rep_idx < S && rand() < i[rep_idx, j] / n[rep_idx, j] && rand() > η
                 i[rep_idx, j] += 1
             end
             n[rep_idx, j] += 1
@@ -50,8 +49,9 @@ for j in 2:J
     end
 end
 
-# Plots.plot(1:J, n', label = false)
-# Plots.plot(1:J, i', label = false)
+plotidx = 1:1000:J
+Plots.plot(n'[plotidx, :], label = false)
+Plots.plot(i'[plotidx, :], label = false)
 z = i ./ n
 z[isnan.(z)] .= 0.0
-Plots.plot(1:J, z', label = false, color = :black)
+Plots.plot(z'[plotidx, :], label = false)
