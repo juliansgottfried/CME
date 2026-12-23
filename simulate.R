@@ -168,8 +168,7 @@ runner <- function(real_bd, real_eta, Nt, ncat) {
     #     pos = pos + dat$s[i]
     # }
     # plot(table(ret))
-    # 
-
+    
     pmn_mu
     # mvtnorm::rmvnorm(1, pmn_mu, pmn_sigma)
     
@@ -289,8 +288,8 @@ data.frame(simp0) |> mutate(bd = bds) |> pivot_longer(-bd, names_to = "eta") |>
     mutate(pointer = bd * dat$P, thresh = bd * dat$P + 1 - eta < 1) |> 
     ggplot(aes(x = log(bd), y = log(eta), fill = value)) +
     geom_tile() +
-    # geom_line(aes(y = log(pointer)), color = "red", alpha = 0.25,
-    #           linetype = 1, linewidth = 1, lineend = "square") +
+    geom_line(aes(y = log(pointer)), color = "red", alpha = 0.25,
+              linetype = 1, linewidth = 1, lineend = "square") +
     # scale_fill_viridis_c(option = 16, direction = -1,
     #                      name = "chance of\nno infection") +
     scale_fill_gradient(low = "white", high = "black",
@@ -408,13 +407,13 @@ for (idx in 1:10) {
 write_csv(data.frame(X = unique(unlist(lapply(str_split(list.files("sim_mc_df"), "_"), \(x) paste(x[[1]], x[[2]], x[[3]], sep = "_"))))),
           "simnames_mc.csv", col_names = F)
 
-bds_small_full <- 10 ^ seq(from = 0, to = 6, length.out = 10)
+bds_small_full <- 10 ^ seq(from = -0.35, to = -0.045, length.out = 10)
 retrodict <- NULL
 for (i in 1:10) {
     for (j in 1:1) {
         tryCatch({
             retrodict <- rbind(retrodict, 
-                               read_csv(paste0("simprofiles_small_full/sim_", i, "_", j, ".csv"), col_names = F) |> 
+                               read_csv(paste0("sim_mc_profiles/sim_", i, "_", j, ".csv"), col_names = F) |> 
                                    mutate(idx = i, rep = j, bd = bds_small_full[i], class = c("l", "m", "u")) |> 
                                    select(hat = X1, class, bd, idx, rep))
         },
@@ -430,4 +429,4 @@ retrodict |>
     geom_linerange(aes(ymin = log10(l), ymax = log10(u))) +
     theme_classic()
 
-plot(sapply(t(runner(1e-5 * 1e5, 0.5 * 1e5, NA, 20)), \(x) max(x, 0)))
+plot(sapply(t(runner(0.07, 0.05, 1e6, 20)), \(x) max(x, 0)))

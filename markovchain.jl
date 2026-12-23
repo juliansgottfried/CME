@@ -1,5 +1,6 @@
 import DelimitedFiles as DF
 import StatsBase as SB
+using Plots
 
 xbar = DF.readdlm("xbar.csv", ',')[:, 1]
 xbar = [xbar; 1.0 - sum(xbar)]
@@ -8,8 +9,8 @@ S = size(xbar)[1]
 κ = 117.4945
 Nt = trunc(Int, 1.0e5)
 m = κ / Nt
-βδ = 1.0e-4
-η = 0.5
+# βδ = 1.0e-4
+η = 0.01
 
 function makeseq(init, final, m)
     dseq = (final - init) / (m - 1)
@@ -17,6 +18,7 @@ function makeseq(init, final, m)
 end
 
 function run(βδ, idx)
+    βδ = 0.01
     J = trunc(Int, 1.0e7)
     n = zeros(Int, S, J)
     n[:, 1] .= trunc.(Int, xbar .* Nt)
@@ -55,13 +57,15 @@ function run(βδ, idx)
         end
     end
     plotidx = trunc.(Int, makeseq(0.5J, J, 42))
-    # Plots.plot(n'[plotidx, 1:(S - 1)], label = false)
-    # Plots.plot(i'[plotidx, 1:(S - 1)], label = false)
-    # z = i[:, plotidx] ./ n[:, plotidx]
-    # z[isnan.(z)] .= 0.0
-    # Plots.plot(z', label = false)
-    DF.writedlm("sim_mc/x_$(idx)_1.csv", n[1:(S - 1), plotidx]' ./ Nt, ',')
-    DF.writedlm("sim_mc/y_$(idx)_1.csv", i[1:(S - 1), plotidx]' ./ Nt, ',')
+    Plots.plot(n[1:(S - 1), plotidx]', label = false)
+    Plots.plot(i[1:(S - 1), plotidx]', label = false)
+    z = i[:, plotidx] ./ n[:, plotidx]
+    z[isnan.(z)] .= 0.0
+    Plots.plot(z', label = false)
+    # SB.mean(z[:])
+    # SB.var(z[:])
+    # DF.writedlm("sim_mc/x_$(idx)_1.csv", n[1:(S - 1), plotidx]' ./ Nt, ',')
+    # DF.writedlm("sim_mc/y_$(idx)_1.csv", i[1:(S - 1), plotidx]' ./ Nt, ',')
 end
 
 βδs = 10 .^ makeseq(-0.35, -0.045, 10)
